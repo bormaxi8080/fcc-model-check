@@ -5,6 +5,9 @@ set -u
 FCC_ENV="${FCC_ENV:-$HOME/.fcc/.env}"
 FCC_URL="${FCC_URL:-http://127.0.0.1:8082}"
 FCC_TOKEN="${FCC_TOKEN:-freecc}"
+FCC_LOG="${FCC_LOG:-$HOME/.fcc/logs/server.log}"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+STRICT="${STRICT:-0}"
 
 NVIDIA_URL="${NVIDIA_URL:-https://integrate.api.nvidia.com/v1/chat/completions}"
 
@@ -13,6 +16,7 @@ RETRY_DELAY="${RETRY_DELAY:-2}"
 
 DIRECT_MAX_TOKENS="${DIRECT_MAX_TOKENS:-64}"
 FCC_MAX_TOKENS="${FCC_MAX_TOKENS:-256}"
+FCC_RETRY_MAX_TOKENS="${FCC_RETRY_MAX_TOKENS:-1024}"
 
 DIRECT_CONNECT_TIMEOUT="${DIRECT_CONNECT_TIMEOUT:-15}"
 DIRECT_MAX_TIME="${DIRECT_MAX_TIME:-180}"
@@ -23,6 +27,19 @@ FCC_MAX_TIME="${FCC_MAX_TIME:-180}"
 # -----------------------------------------------------------------------------
 # Helpers
 # -----------------------------------------------------------------------------
+
+for arg in "$@"; do
+    case "$arg" in
+        --strict) STRICT=1 ;;
+        --help|-h)
+            echo "Usage: $0 [--strict]"
+            echo "Strict mode: exit 2 for temporary failures or inconclusive semantics."
+            exit 0
+            ;;
+        *) echo "ERROR: unknown argument: $arg" >&2; exit 1 ;;
+    esac
+done
+
 
 if [[ ! -f "$FCC_ENV" ]]; then
     echo "ERROR: FCC env file not found: $FCC_ENV"
@@ -39,23 +56,67 @@ if ! command -v jq >/dev/null 2>&1; then
     exit 1
 fi
 
-get_env() {
-    local key="$1"
 
-    grep -E "^${key}=" "$FCC_ENV" 2>/dev/null \
-        | tail -1 \
-        | cut -d= -f2- \
-        | sed 's/^["'\'']//; s/["'\'']$//'
-}
+if [[ "$STRICT" != 0 && "$STRICT" != 1 ]]; then
+    echo "ERROR: STRICT must be 0 or 1." >&2
+    exit 1
+fi
+for name in RETRY_ATTEMPTS DIRECT_MAX_TOKENS FCC_MAX_TOKENS FCC_RETRY_MAX_TOKENS; do
+    value="${!name}"
+    if [[ ! "$value" =~ ^[1-9][0-9]*$ || ${#value} -gt 9 ]]; then
+        echo "ERROR: $name must be a positive integer (at most 9 digits)." >&2
+        exit 1
+    fi
+done
+for name in RETRY_DELAY DIRECT_CONNECT_TIMEOUT DIRECT_MAX_TIME FCC_CONNECT_TIMEOUT FCC_MAX_TIME; do
+    if [[ ! "${!name}" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+        echo "ERROR: $name must be a non-negative number." >&2
+        exit 1
+    fi
+done
 
-NVIDIA_NIM_API_KEY="${NVIDIA_NIM_API_KEY:-$(get_env NVIDIA_NIM_API_KEY)}"
-
-if [[ -z "${NVIDIA_NIM_API_KEY:-}" ]]; then
-    echo "ERROR: NVIDIA_NIM_API_KEY is not set."
+if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
+    echo "ERROR: Python 3 is required (set PYTHON_BIN if necessary)." >&2
     exit 1
 fi
 
-tmp_dir="$(mktemp -d)"
+# Do not source .env: it contains data, not trusted shell commands. dotenv handles
+# quoting/escaping; FCC stores credentials as a JSON array inside that value.
+config="$("$PYTHON_BIN" - "$FCC_ENV" <<'PYCONFIG'
+import json
+import os
+import sys
+try:
+    from dotenv import dotenv_values
+except ImportError:
+    sys.exit("ERROR: python-dotenv is required by PYTHON_BIN (python3 -m pip install python-dotenv).")
+try:
+    values = dotenv_values(sys.argv[1])
+    raw = os.environ.get("NVIDIA_NIM_API_KEY") or values.get("NVIDIA_NIM_API_KEY") or ""
+    raw = raw.strip()
+    keys = json.loads(raw) if raw.startswith("[") else [raw]
+    if not isinstance(keys, list) or not keys or any(
+        not isinstance(key, str) or not key.strip() or "\r" in key or "\n" in key
+        for key in keys
+    ):
+        raise ValueError
+    result = {key: values.get(key) or "" for key in (
+        "MODEL_FABLE", "MODEL_OPUS", "MODEL_SONNET", "MODEL_HAIKU"
+    )}
+    # Match the default FCC numbered credential selection: key 1.
+    result["NVIDIA_NIM_API_KEY"] = keys[0].strip()
+    print(json.dumps(result))
+except (ValueError, OSError):
+    sys.exit("ERROR: Cannot read FCC config or NVIDIA_NIM_API_KEY; expected a key or a non-empty JSON array of keys.")
+PYCONFIG
+)" || exit 1
+
+get_env() {
+    jq -r --arg key "$1" '.[$key] // ""' <<< "$config"
+}
+NVIDIA_NIM_API_KEY="$(get_env NVIDIA_NIM_API_KEY)"
+
+tmp_dir="$(mktemp -d)" || exit 1
 trap 'rm -rf "$tmp_dir"' EXIT
 
 print_line() {
@@ -121,6 +182,7 @@ is_transient_fcc_http() {
 
 # curl exit codes that normally indicate a temporary transport/network problem.
 #
+# 6  = could not resolve host
 # 7  = failed to connect
 # 18 = partial file
 # 28 = operation timeout
@@ -130,7 +192,7 @@ is_transient_fcc_http() {
 # 56 = receive failure
 curl_is_temporary() {
     case "$1" in
-        7|18|28|35|52|55|56)
+        6|7|18|28|35|52|55|56)
             return 0
             ;;
         *)
@@ -165,6 +227,7 @@ fcc_body_is_temporary() {
 # 4 = SEMANTIC INCONCLUSIVE
 # 5 = EOL / 410
 # 6 = TEMPORARY UPSTREAM / TRANSPORT FAILURE
+# 7 = AUTH / HTTP 401 or 403
 # -----------------------------------------------------------------------------
 
 RC_PASS=0
@@ -174,6 +237,7 @@ RC_ERROR=3
 RC_INCONCLUSIVE=4
 RC_EOL=5
 RC_TEMPORARY=6
+RC_AUTH=7
 
 # -----------------------------------------------------------------------------
 # Counters
@@ -186,6 +250,7 @@ direct_unavailable=0
 direct_rate_limit=0
 direct_temporary=0
 direct_error=0
+direct_auth=0
 
 alias_ok=0
 alias_inconclusive=0
@@ -194,6 +259,63 @@ alias_unavailable=0
 alias_rate_limit=0
 alias_temporary=0
 alias_error=0
+alias_auth=0
+
+# Print metadata even when HTTP 200 contains no usable final text.
+print_response_diagnostics() {
+    jq -r '
+        "  Stop reason   : \(.stop_reason // .choices[0].finish_reason // "?")",
+        "  Usage         : \((.usage // {}) | tojson)",
+        "  Content types : \([.content[]? | objects | .type] | join(", "))"
+    ' "$1" 2>/dev/null
+}
+
+verify_fcc_route() {
+    local headers="$1" expected="$2" request_id actual
+    request_id="$(awk 'tolower($1) == "request-id:" || tolower($1) == "x-request-id:" {gsub("\r", "", $2); id=$2} END {print id}' "$headers")"
+    printf "  Request ID    : %s\n" "${request_id:-not supplied}"
+    actual="$("$PYTHON_BIN" - "$FCC_LOG" "$request_id" <<'PYROUTE'
+import json
+import sys
+import time
+from pathlib import Path
+path, request_id = Path(sys.argv[1]), sys.argv[2]
+if not request_id or not path.is_file():
+    sys.exit(0)
+# Only request-correlated, completed inference events are evidence. Response
+# .model may simply echo the alias. Poll briefly for asynchronous log writes.
+for attempt in range(5):
+    try:
+        with path.open("rb") as stream:
+            stream.seek(0, 2)
+            stream.seek(max(0, stream.tell() - 1048576))
+            lines = stream.read().splitlines()
+        for line in reversed(lines):
+            try:
+                record = json.loads(line).get("record", {})
+                extra = record.get("extra", {})
+                if extra.get("request_id") == request_id and extra.get("event") == "request.completed":
+                    provider, model = extra.get("provider_id"), extra.get("model")
+                    if provider and model:
+                        print(f"{provider}/{model}")
+                        sys.exit(0)
+            except (ValueError, AttributeError):
+                continue
+    except OSError:
+        break
+    if attempt < 4:
+        time.sleep(0.1)
+PYROUTE
+)"
+    if [[ -z "$actual" ]]; then
+        echo "  Route         : UNVERIFIED (no matching FCC log event)"
+    elif [[ "$actual" == "$expected" ]]; then
+        printf "  Actual route  : %s — VERIFIED\n" "$actual"
+    else
+        printf "  Actual route  : %s — MISMATCH (expected %s)\n" "$actual" "$expected"
+        return 1
+    fi
+}
 
 # -----------------------------------------------------------------------------
 # Direct NVIDIA test
@@ -296,6 +418,11 @@ test_nvidia() {
 
     case "$http_code" in
         200)
+            if ! jq -e 'type == "object" and .error == null and
+                (.choices | type == "array" and length > 0)' "$body" >/dev/null 2>&1; then
+                echo "  DIRECT NVIDIA : HTTP 200 INVALID RESPONSE (expected chat completion JSON)"
+                return "$RC_ERROR"
+            fi
             local response_model
             local response_text
             local normalized
@@ -320,6 +447,7 @@ test_nvidia() {
             printf "  Response model: %s\n" "$response_model"
             printf "  Expected      : %s\n" "$expected"
             printf "  Response      : %s\n" "$response_text"
+            print_response_diagnostics "$body"
 
             if [[ "$normalized" == "$expected" ]]; then
                 printf "  Semantic      : ✅ PASS\n"
@@ -331,6 +459,15 @@ test_nvidia() {
             printf "                  probe was not returned as requested.\n"
 
             return "$RC_INCONCLUSIVE"
+            ;;
+
+        401|403)
+            printf "  DIRECT NVIDIA : HTTP %s AUTH ERROR\n" "$http_code"
+            echo "  Authentication: NVIDIA rejected the selected credential; this is not model EOL."
+            printf "  Error         : "
+            print_json_error_compact "$body"
+            echo
+            return "$RC_AUTH"
             ;;
 
         404)
@@ -397,9 +534,25 @@ test_nvidia() {
 # -----------------------------------------------------------------------------
 
 test_fcc_alias() {
+    local result
+    fcc_semantic_retry=0
+    probe_fcc_alias "$1" "$2" "$3" "$FCC_MAX_TOKENS"
+    result=$?
+    if [[ "$result" -eq "$RC_INCONCLUSIVE" && "$fcc_semantic_retry" -eq 1 &&
+          "$FCC_RETRY_MAX_TOKENS" -gt "$FCC_MAX_TOKENS" ]]; then
+        printf "  FCC ALIAS     : retry empty/truncated answer with max_tokens=%s\n" "$FCC_RETRY_MAX_TOKENS"
+        probe_fcc_alias "$1" "$2" "$3" "$FCC_RETRY_MAX_TOKENS"
+        return $?
+    fi
+    return "$result"
+}
+
+probe_fcc_alias() {
     local tier="$1"
     local alias="$2"
     local expected_model="$3"
+    local max_tokens="$4"
+    local headers="$tmp_dir/fcc-${tier}.headers"
 
     local body="$tmp_dir/fcc-${tier}.json"
     local expected="${tier}_ALIAS_OK"
@@ -413,7 +566,7 @@ test_fcc_alias() {
         jq -nc \
             --arg model "$alias" \
             --arg prompt "Reply exactly: ${expected}" \
-            --argjson max_tokens "$FCC_MAX_TOKENS" \
+            --argjson max_tokens "$max_tokens" \
             '{
                 model: $model,
                 max_tokens: $max_tokens,
@@ -428,12 +581,14 @@ test_fcc_alias() {
 
     for ((attempt = 1; attempt <= RETRY_ATTEMPTS; attempt++)); do
         : > "$body"
+        : > "$headers"
 
         http_code="$(
             curl -sS \
                 --connect-timeout "$FCC_CONNECT_TIMEOUT" \
                 --max-time "$FCC_MAX_TIME" \
                 -o "$body" \
+                -D "$headers" \
                 -w "%{http_code}" \
                 "$FCC_URL/v1/messages" \
                 -H "Authorization: Bearer $FCC_TOKEN" \
@@ -491,6 +646,12 @@ test_fcc_alias() {
 
     case "$http_code" in
         200)
+            if ! jq -e 'type == "object" and .error == null and
+                ((.content | type) == "array" or (.content | type) == "string" or
+                 (.choices | type) == "array")' "$body" >/dev/null 2>&1; then
+                echo "  FCC ALIAS     : HTTP 200 INVALID RESPONSE (expected message JSON)"
+                return "$RC_ERROR"
+            fi
             local response_model
             local response_text
             local normalized
@@ -514,7 +675,7 @@ test_fcc_alias() {
                     elif .choices[0].text? then
                         .choices[0].text
                     else
-                        "?"
+                        ""
                     end
                 ' "$body" 2>/dev/null
             )"
@@ -528,19 +689,34 @@ test_fcc_alias() {
             printf "  Response model: %s\n" "$response_model"
             printf "  Expected      : %s\n" "$expected"
             printf "  Response      : %s\n" "$response_text"
+            print_response_diagnostics "$body"
 
+            if ! verify_fcc_route "$headers" "$expected_model"; then
+                return "$RC_ERROR"
+            fi
             if [[ "$normalized" == "$expected" ]]; then
                 printf "  Semantic      : ✅ PASS\n"
                 return "$RC_PASS"
             fi
 
+            local stop_reason
+            stop_reason="$(jq -r '.stop_reason // .choices[0].finish_reason // ""' "$body")"
+            if [[ -z "$normalized" || "$stop_reason" == max_tokens || "$stop_reason" == length ]]; then
+                fcc_semantic_retry=1
+            fi
             printf "  Semantic      : 🟡 INCONCLUSIVE\n"
-            printf "                  FCC transport is healthy. The backend returned HTTP 200,\n"
-            printf "                  but the exact validation token was not the whole response.\n"
-            printf "                  This may be caused by reasoning/thinking output and is not\n"
-            printf "                  treated as a broken FCC route.\n"
+            echo "                  HTTP succeeded, but final text did not match the validation token."
 
             return "$RC_INCONCLUSIVE"
+            ;;
+
+        401|403)
+            printf "  FCC ALIAS     : HTTP %s AUTH ERROR\n" "$http_code"
+            echo "  Authentication: FCC/proxy or upstream credential was rejected; check the error below."
+            printf "  Error         : "
+            print_fcc_error "$body"
+            echo
+            return "$RC_AUTH"
             ;;
 
         404)
@@ -632,6 +808,9 @@ count_direct_result() {
         "$RC_PASS")
             direct_ok=$((direct_ok + 1))
             ;;
+        "$RC_AUTH")
+            direct_auth=$((direct_auth + 1))
+            ;;
         "$RC_INCONCLUSIVE")
             direct_inconclusive=$((direct_inconclusive + 1))
             ;;
@@ -659,6 +838,9 @@ count_alias_result() {
     case "$result" in
         "$RC_PASS")
             alias_ok=$((alias_ok + 1))
+            ;;
+        "$RC_AUTH")
+            alias_auth=$((alias_auth + 1))
             ;;
         "$RC_INCONCLUSIVE")
             alias_inconclusive=$((alias_inconclusive + 1))
@@ -692,7 +874,9 @@ echo "FCC : $FCC_URL"
 echo "ENV : $FCC_ENV"
 echo "Retries: $RETRY_ATTEMPTS attempt(s), ${RETRY_DELAY}s delay"
 echo "Direct semantic probe: thinking disabled"
-echo "FCC semantic probe   : informational / non-fatal"
+echo "FCC semantic retry: ${FCC_MAX_TOKENS} -> ${FCC_RETRY_MAX_TOKENS} tokens"
+echo "Strict mode: $STRICT"
+echo "FCC route evidence: $FCC_LOG"
 echo
 
 # -----------------------------------------------------------------------------
@@ -769,7 +953,7 @@ echo
 echo "SUMMARY"
 echo
 
-printf "%-20s %5s %12s %5s %5s %10s %10s %6s\n" \
+printf "%-20s %5s %12s %5s %5s %10s %10s %6s %6s\n" \
     "" \
     "PASS" \
     "INCONCLUSIVE" \
@@ -777,9 +961,10 @@ printf "%-20s %5s %12s %5s %5s %10s %10s %6s\n" \
     "404" \
     "RATE-LIMIT" \
     "TEMPORARY" \
-    "ERROR"
+    "ERROR" \
+    "AUTH"
 
-printf "%-20s %5d %12d %5d %5d %10d %10d %6d\n" \
+printf "%-20s %5d %12d %5d %5d %10d %10d %6d %6d\n" \
     "Direct NVIDIA" \
     "$direct_ok" \
     "$direct_inconclusive" \
@@ -787,9 +972,10 @@ printf "%-20s %5d %12d %5d %5d %10d %10d %6d\n" \
     "$direct_unavailable" \
     "$direct_rate_limit" \
     "$direct_temporary" \
-    "$direct_error"
+    "$direct_error" \
+    "$direct_auth"
 
-printf "%-20s %5d %12d %5d %5d %10d %10d %6d\n" \
+printf "%-20s %5d %12d %5d %5d %10d %10d %6d %6d\n" \
     "FCC aliases" \
     "$alias_ok" \
     "$alias_inconclusive" \
@@ -797,7 +983,8 @@ printf "%-20s %5d %12d %5d %5d %10d %10d %6d\n" \
     "$alias_unavailable" \
     "$alias_rate_limit" \
     "$alias_temporary" \
-    "$alias_error"
+    "$alias_error" \
+    "$alias_auth"
 
 echo
 print_line
@@ -809,6 +996,13 @@ print_line
 hard_fail=0
 temporary_problem=0
 semantic_note=0
+
+if [[ "$direct_auth" -gt 0 || "$alias_auth" -gt 0 ]]; then
+    echo "AUTH errors: check the selected NVIDIA key and FCC proxy authentication."
+    echo "These failures do not establish model availability or retirement."
+    echo
+    hard_fail=1
+fi
 
 if [[ "$direct_eol" -gt 0 ]]; then
     echo "☠️  Direct NVIDIA 410 / EOL:"
@@ -917,10 +1111,10 @@ fi
 
 if [[ "$alias_inconclusive" -gt 0 ]]; then
     echo "🟡 FCC semantic checks inconclusive:"
-    echo "   FCC returned HTTP 200 and therefore the route is considered healthy."
+    echo "   FCC returned HTTP 200; final-text validation remains inconclusive."
     echo "   The model did not return only the expected validation token."
     echo "   Reasoning/thinking output may be exposed through the compatibility layer,"
-    echo "   so this condition is informational and does not fail the health check."
+    echo "   Strict mode treats this condition as a failed check."
     echo
 
     semantic_note=1
@@ -933,6 +1127,11 @@ fi
 if [[ "$hard_fail" -eq 1 ]]; then
     echo "🔴 HARD FAILURES DETECTED"
     exit 1
+fi
+
+if [[ "$STRICT" -eq 1 && ( "$temporary_problem" -eq 1 || "$semantic_note" -eq 1 ) ]]; then
+    echo "STRICT CHECK FAILED: temporary failures or inconclusive semantic probes"
+    exit 2
 fi
 
 if [[ "$temporary_problem" -eq 1 && "$semantic_note" -eq 1 ]]; then
@@ -950,6 +1149,6 @@ if [[ "$semantic_note" -eq 1 ]]; then
     exit 0
 fi
 
-echo "✅ ALL MODELS, ROUTES AND SEMANTIC PROBES ARE HEALTHY"
+echo "✅ ALL HTTP AND SEMANTIC PROBES PASSED (see route verification above)"
 
 exit 0

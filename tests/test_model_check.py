@@ -1,0 +1,276 @@
+"""Exercise the real Bash/curl path against a local, deterministic HTTP server.
+
+No real credentials or provider requests are used. Run with:
+    python3 -m unittest discover -s tests -v
+"""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "fcc-model-check.sh"
+TIERS = ("FABLE", "OPUS", "SONNET", "HAIKU")
+ALIASES = dict(zip(TIERS, (
+    "claude-fable-5", "claude-opus-5", "claude-sonnet-4-20250514",
+    "claude-haiku-4-20250514",
+)))
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_POST(self):
+        state = self.server.state
+        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        direct = self.path == "/v1/chat/completions"
+        state["requests"].append((direct, dict(self.headers), payload))
+        request_id = f"req_test_{len(state['requests'])}"
+        mode = state["mode"]
+        status = 200
+        prompt = payload["messages"][0]["content"]
+        text = prompt.removeprefix("Reply exactly: ")
+        if mode == "auth":
+            status = 401 if direct else 403
+        elif mode == "eol":
+            status = 410
+        elif mode == "temporary":
+            status = 503 if direct else 529
+        elif mode == "rate_limit":
+            status = 429
+
+        blank = not direct and (
+            mode == "blank_always" or (
+                mode == "blank_once" and payload["max_tokens"] <= 256
+            )
+        )
+        truncated = not direct and mode == "truncated" and payload["max_tokens"] <= 256
+        if blank:
+            text = " \n"
+        if truncated:
+            text = "HAIKU_ALIAS_"
+
+        if direct:
+            body = {
+                "model": payload["model"],
+                "choices": [{"message": {"content": text}, "finish_reason": "stop"}],
+                "usage": {"completion_tokens": 8},
+            }
+        else:
+            tier = next(tier for tier, alias in ALIASES.items() if alias == payload["model"])
+            body = {
+                "model": payload["model"],
+                "content": [{"type": "thinking", "thinking": "private reasoning"},
+                            {"type": "text", "text": text}],
+                "stop_reason": "max_tokens" if blank or truncated else "end_turn",
+                "usage": {"output_tokens": 256 if blank or truncated else 12},
+            }
+            if mode != "no_log":
+                event = {"record": {"extra": {
+                    "request_id": request_id, "event": "request.completed",
+                    "provider_id": "nvidia_nim",
+                    "model": "test/wrong-model" if mode == "mismatch" else f"test/{tier.lower()}",
+                }}}
+                with state["log"].open("a") as log:
+                    # Unrelated and incomplete events must never override evidence.
+                    log.write(json.dumps(event) + "\n")
+                    event["record"]["extra"]["request_id"] = "req_unrelated"
+                    event["record"]["extra"]["model"] = "test/irrelevant"
+                    log.write(json.dumps(event) + "\n")
+
+        if status != 200:
+            body = {"error": {"message": "Provider refused the request"}}
+        if mode == "invalid_json":
+            encoded = b"<html>not a completion</html>"
+        elif mode == "error_in_200":
+            encoded = json.dumps({"error": {"message": "failed"}}).encode()
+        else:
+            encoded = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("request-id", request_id)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(encoded)))
+        self.end_headers()
+        self.wfile.write(encoded)
+
+
+class ModelCheckTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join()
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.env_file = self.root / ".env"
+        self.log = self.root / "server.log"
+        self.server.state = {"mode": "healthy", "requests": [], "log": self.log}
+        self.write_config('"[\\"nvapi-first\\",\\"nvapi-second\\"]"')
+
+    def write_config(self, key):
+        self.env_file.write_text(
+            f"export NVIDIA_NIM_API_KEY = {key}\n" + "\n".join(
+                f"MODEL_{tier}='nvidia_nim/test/{tier.lower()}' # comment"
+                for tier in TIERS
+            ) + "\n"
+        )
+
+    def run_check(self, mode="healthy", strict=True, **overrides):
+        self.server.state["mode"] = mode
+        env = os.environ.copy()
+        # Host configuration must not affect these tests.
+        for key in list(env):
+            if key.startswith(("FCC_", "DIRECT_", "RETRY_", "NVIDIA_")) or key == "STRICT":
+                env.pop(key)
+        base = f"http://127.0.0.1:{self.server.server_port}"
+        env.update(
+            FCC_ENV=str(self.env_file), FCC_LOG=str(self.log), FCC_URL=base,
+            FCC_TOKEN="test-proxy-token", NVIDIA_URL=base + "/v1/chat/completions",
+            PYTHON_BIN=sys.executable, RETRY_ATTEMPTS="2", RETRY_DELAY="0",
+            DIRECT_MAX_TIME="5", FCC_MAX_TIME="5",
+        )
+        env.update(overrides)
+        return subprocess.run(
+            ["bash", str(SCRIPT)] + (["--strict"] if strict else []),
+            env=env, text=True, capture_output=True, timeout=30,
+        )
+
+    def assert_status(self, result, expected):
+        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+
+    def test_escaped_dotenv_array_selects_first_key_and_verifies_routes(self):
+        result = self.run_check()
+        self.assert_status(result, 0)
+        self.assertEqual(result.stdout.count("— VERIFIED"), 4)
+        self.assertEqual(result.stdout.count("Semantic      : ✅ PASS"), 8)
+        for direct, headers, _ in self.server.state["requests"]:
+            self.assertEqual(headers["Authorization"],
+                             "Bearer nvapi-first" if direct else "Bearer test-proxy-token")
+        self.assertNotIn("nvapi-first", result.stdout + result.stderr)
+        self.assertNotIn("private reasoning", result.stdout)
+
+    def test_plain_single_quoted_key_and_process_array_override(self):
+        self.write_config("'nvapi-plain'")
+        result = self.run_check(NVIDIA_NIM_API_KEY='["nvapi-override","nvapi-unused"]')
+        self.assert_status(result, 0)
+        headers = self.server.state["requests"][0][1]
+        self.assertEqual(headers["Authorization"], "Bearer nvapi-override")
+        self.server.state["requests"].clear()
+        self.assert_status(self.run_check(), 0)
+        self.assertEqual(self.server.state["requests"][0][1]["Authorization"], "Bearer nvapi-plain")
+
+    def test_invalid_key_arrays_fail_before_requests_without_leaking_values(self):
+        for key in ('[]', '["nvapi-secret",null]', '["nvapi-secret",""]', '[broken'):
+            with self.subTest(key=key):
+                self.write_config("'" + key + "'")
+                result = self.run_check()
+                self.assert_status(result, 1)
+                self.assertEqual(self.server.state["requests"], [])
+                self.assertNotIn("nvapi-secret", result.stdout + result.stderr)
+
+    def test_dotenv_is_not_executed_as_shell(self):
+        marker = self.root / "must-not-exist"
+        with self.env_file.open("a") as env:
+            env.write(f"UNRELATED=$(touch {marker})\n")
+        self.assert_status(self.run_check(), 0)
+        self.assertFalse(marker.exists())
+
+    def test_auth_is_reported_separately_from_retirement(self):
+        result = self.run_check("auth")
+        self.assert_status(result, 1)
+        self.assertEqual(result.stdout.count("AUTH ERROR"), 8)
+        self.assertNotIn("HTTP 410", result.stdout)
+        self.assertEqual(len(self.server.state["requests"]), 8)
+
+    def test_eol_remains_a_hard_failure(self):
+        result = self.run_check("eol", strict=False)
+        self.assert_status(result, 1)
+        self.assertEqual(result.stdout.count("HTTP 410 EOL"), 8)
+
+    def test_temporary_failures_retry_and_only_fail_strict_mode(self):
+        self.assert_status(self.run_check("temporary"), 2)
+        self.assertEqual(len(self.server.state["requests"]), 16)
+        self.assert_status(self.run_check("temporary", strict=False), 0)
+
+    def test_rate_limits_fail_strict_mode(self):
+        self.assert_status(self.run_check("rate_limit"), 2)
+        self.assert_status(self.run_check("rate_limit", strict=False), 0)
+
+    def test_empty_or_truncated_text_retries_with_larger_budget(self):
+        for mode in ("blank_once", "truncated"):
+            with self.subTest(mode=mode):
+                self.server.state["requests"].clear()
+                result = self.run_check(mode, RETRY_ATTEMPTS="1")
+                self.assert_status(result, 0)
+                self.assertEqual(result.stdout.count("retry empty/truncated answer"), 4)
+                budgets = [p["max_tokens"] for direct, _, p in self.server.state["requests"] if not direct]
+                self.assertEqual(budgets, [256, 1024] * 4)
+                self.assertIn("Stop reason   : max_tokens", result.stdout)
+                self.assertIn('"output_tokens":256', result.stdout)
+
+    def test_persistent_empty_text_is_not_a_strict_success(self):
+        result = self.run_check("blank_always")
+        self.assert_status(result, 2)
+        self.assertEqual(result.stdout.count("retry empty/truncated answer"), 4)
+        self.assert_status(self.run_check("blank_always", strict=False), 0)
+
+    def test_http_200_with_invalid_json_or_error_is_hard_failure(self):
+        for mode in ("invalid_json", "error_in_200"):
+            with self.subTest(mode=mode):
+                result = self.run_check(mode, strict=False)
+                self.assert_status(result, 1)
+                self.assertEqual(result.stdout.count("INVALID RESPONSE"), 8)
+
+    def test_echoed_alias_does_not_hide_wrong_upstream_route(self):
+        result = self.run_check("mismatch", strict=False)
+        self.assert_status(result, 1)
+        self.assertEqual(result.stdout.count("— MISMATCH"), 4)
+
+    def test_missing_log_leaves_route_unverified(self):
+        self.log.write_text("not JSON\n")
+        result = self.run_check("no_log")
+        self.assert_status(result, 0)
+        self.assertEqual(result.stdout.count("UNVERIFIED"), 4)
+        self.assertNotIn("— VERIFIED", result.stdout)
+
+    def test_invalid_retry_budget_fails_before_requests(self):
+        for name, value in (("RETRY_ATTEMPTS", "0"), ("FCC_MAX_TOKENS", "abc"), ("STRICT", "yes")):
+            with self.subTest(name=name):
+                result = self.run_check(strict=False, **{name: value})
+                self.assert_status(result, 1)
+                self.assertEqual(self.server.state["requests"], [])
+
+    def test_help_does_not_require_a_config_file(self):
+        result = subprocess.run(
+            ["bash", str(SCRIPT), "--help"],
+            env={**os.environ, "FCC_ENV": str(self.root / "missing.env")},
+            text=True, capture_output=True, timeout=5,
+        )
+        self.assert_status(result, 0)
+        self.assertIn("Usage:", result.stdout)
+
+    def test_equal_token_budgets_disable_semantic_retry(self):
+        result = self.run_check("blank_always", FCC_RETRY_MAX_TOKENS="256")
+        self.assert_status(result, 2)
+        self.assertEqual(len(self.server.state["requests"]), 8)
+        self.assertNotIn("retry empty/truncated answer", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
