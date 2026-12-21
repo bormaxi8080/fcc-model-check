@@ -113,5 +113,20 @@
     "-h",
     "Show usage",
     "Показать справку"
+  ],
+  [
+    "--explain",
+    "Explain a live run",
+    "Объяснить результаты проверки"
+  ],
+  [
+    "--lang",
+    "Select en or ru for probe summaries",
+    "Язык сводки en или ru"
+  ],
+  [
+    "--troubleshoot",
+    "Check config and connectivity before live probes",
+    "Проверить настройки и соединение перед запросами"
   ]
 ]

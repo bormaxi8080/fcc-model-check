@@ -302,3 +302,8 @@ GitHub Actions checks the generated data and exercises the site at three
 viewport widths before deploying only `docs/` from main to GitHub Pages.
 
 ## 1.11.2 · Check CLI and browser statistics, formatting, internal links, header rendering, Lighthouse and release downloads in CI.
+
+## 1.12.0 · Explain probe outcomes in English or Russian and identify schema 1.0 while accepting legacy reports.
+- `--explain` — Explain a live run
+- `--lang` — Select en or ru for probe summaries
+- `--troubleshoot` — Check config and connectivity before live probes

@@ -10,7 +10,7 @@ const types = ['text','stream','tools'];
 const tierNames = ['FABLE','OPUS','SONNET','HAIKU'];
 const paths = ['direct','fcc'];
 function validate(report) {
-  if (!report || !Array.isArray(report.results) || !report.results.length ||
+  if (!report || (report.schema_version !== undefined && report.schema_version !== "1.0") || !Array.isArray(report.results) || !report.results.length ||
       report.results.length > 24 || ![0,1,2].includes(report.exit_code) ||
       typeof report.timestamp !== 'string' || !Number.isFinite(Date.parse(report.timestamp)) ||
       typeof report.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(report.version) ||

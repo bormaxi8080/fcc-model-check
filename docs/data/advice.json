@@ -1,0 +1,46 @@
+{
+  "AUTH": [
+    "Check the selected credential and endpoint.",
+    "Проверьте выбранный ключ и адрес сервиса."
+  ],
+  "FCC-AUTH": [
+    "Check FCC_TOKEN and the upstream credentials.",
+    "Проверьте FCC_TOKEN и ключи провайдера."
+  ],
+  "TEMPORARY": [
+    "Compare both paths after a pause.",
+    "После паузы сравните оба маршрута."
+  ],
+  "RATE-LIMIT": [
+    "Pause checks and review quota.",
+    "Приостановите проверки и уточните квоту."
+  ],
+  "404": [
+    "Verify the endpoint and run --list-models.",
+    "Проверьте адрес и запустите --list-models."
+  ],
+  "EOL": [
+    "Check for a replacement in --list-models.",
+    "Найдите замену через --list-models."
+  ],
+  "ERROR": [
+    "Run --doctor and check the selected model.",
+    "Запустите --doctor и проверьте выбранную модель."
+  ],
+  "UNVERIFIED": [
+    "Check FCC_LOG permissions and request correlation.",
+    "Проверьте доступ к FCC_LOG и идентификаторы запросов."
+  ],
+  "MISMATCH": [
+    "Check the fallback chain and tier mapping.",
+    "Проверьте резервный маршрут и назначение модели."
+  ],
+  "INCONCLUSIVE": [
+    "Check the token budget and repeat a text probe.",
+    "Проверьте лимит токенов и повторите текстовую проверку."
+  ],
+  "PASS": [
+    "Probe passed.",
+    "Проверка пройдена."
+  ]
+}

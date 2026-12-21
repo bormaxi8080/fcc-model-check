@@ -287,6 +287,13 @@ class ModelCheckTests(unittest.TestCase):
         self.assert_status(result, 1)
         self.assertEqual(self.server.state["requests"], [])
 
+    def test_diagnostics(self):
+        result = self.run_check("mismatch",args=("--tier","opus","--troubleshoot","--lang","ru","--json"))
+        self.assert_status(result,1)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["schema_version"],"1.0")
+        self.assertIn("резервный",data["results"][-1]["diagnosis"]["advice"])
+
     def test_version_without_config(self):
         result = subprocess.run([os.environ.get("TEST_BASH", "bash"), str(SCRIPT), "--version"], env={},
                                 capture_output=True, text=True, check=True)

@@ -143,3 +143,13 @@ loadData('releases').then(entries => {
     $('releases').append(details);
   }
 }).catch(() => { $('releases').textContent = tr('See GitHub.', 'Смотрите GitHub.'); });
+
+loadData('advice').then(items => {
+  for (const [code,labels] of Object.entries(items)) {
+    const line = document.createElement('p');
+    line.id = 'diag-' + code;
+    line.textContent = code + ' · ' + tr(...labels);
+    $('advice').append(line);
+    if (location.hash === '#' + line.id) line.scrollIntoView();
+  }
+});

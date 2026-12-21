@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-21
+
+- Explain probe outcomes in English or Russian and identify schema 1.0 while accepting legacy reports.
+
 ## [1.11.2] - 2026-12-21
 
 - Check CLI and browser statistics, formatting, internal links, header rendering, Lighthouse and release downloads in CI.

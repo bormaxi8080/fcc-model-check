@@ -52,3 +52,7 @@ help_text = subprocess.check_output(["bash", str(root / "fcc-model-check.sh"), "
 missing = set(re.findall(r"--[a-z][a-z-]+", help_text)) - {item[0] for item in flags}
 if missing or any(title not in translated for title, _ in reference):
     raise ValueError(f"Check CLI reference and Russian translations {missing}")
+
+source = (root / "fcc-model-check.sh").read_text()
+advice = json.loads(source.split("advice = ",1)[1].split("\n}",1)[0]+"}")
+(data/"advice.json").write_text(json.dumps(advice,ensure_ascii=False,indent=2)+"\n")

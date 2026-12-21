@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.11.2'
+readonly VERSION='1.12.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -34,6 +34,83 @@ FCC_MAX_TIME="${FCC_MAX_TIME:-180}"
 # -----------------------------------------------------------------------------
 # Helpers
 # -----------------------------------------------------------------------------
+
+# Optional orchestration. Keep individual probes in the Bash engine below.
+for option in "$@"; do
+    case "$option" in
+        --explain | --troubleshoot | --lang)
+            exec "$PYTHON_BIN" - "$BASH" "$0" "$@" <<'PYCONTROL'
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+bash, script, *argv = sys.argv[1:]
+parser = argparse.ArgumentParser(prog="fcc-model-check", allow_abbrev=False, add_help=False)
+parser.add_argument("--lang", choices=["en","ru"], default="en")
+parser.add_argument("--explain", action="store_true")
+parser.add_argument("--troubleshoot", action="store_true")
+args, rest = parser.parse_known_args(argv)
+ru = args.lang == "ru"
+def tr(en, russian):
+    return russian if ru else en
+
+def run(flags):
+    return subprocess.run([bash,script,*flags],text=True,capture_output=True)
+
+# Shared with the offline guide via tools/site.py.
+advice = {
+ "AUTH": ["Check the selected credential and endpoint.", "Проверьте выбранный ключ и адрес сервиса."],
+ "FCC-AUTH": ["Check FCC_TOKEN and the upstream credentials.", "Проверьте FCC_TOKEN и ключи провайдера."],
+ "TEMPORARY": ["Compare both paths after a pause.", "После паузы сравните оба маршрута."],
+ "RATE-LIMIT": ["Pause checks and review quota.", "Приостановите проверки и уточните квоту."],
+ "404": ["Verify the endpoint and run --list-models.", "Проверьте адрес и запустите --list-models."],
+ "EOL": ["Check for a replacement in --list-models.", "Найдите замену через --list-models."],
+ "ERROR": ["Run --doctor and check the selected model.", "Запустите --doctor и проверьте выбранную модель."],
+ "UNVERIFIED": ["Check FCC_LOG permissions and request correlation.", "Проверьте доступ к FCC_LOG и идентификаторы запросов."],
+ "MISMATCH": ["Check the fallback chain and tier mapping.", "Проверьте резервный маршрут и назначение модели."],
+ "INCONCLUSIVE": ["Check the token budget and repeat a text probe.", "Проверьте лимит токенов и повторите текстовую проверку."],
+ "PASS": ["Probe passed.", "Проверка пройдена."]
+}
+
+machine = "--json" in rest
+if any(x in rest for x in ("--watch","--stats","--compare","--export","--check-config","--doctor","--dry-run","--list-models","--help","-h")):
+    parser.error(tr("Choose a single live check.","Выберите одиночную проверку модели."))
+if not machine:
+    rest.append("--json")
+if args.troubleshoot:
+    if "--history" in rest:
+        parser.error("--troubleshoot conflicts with --history")
+    for mode in ["--check-config","--doctor"]:
+        step = run([*rest,mode])
+        print(mode, tr("failed","ошибка") if step.returncode else "OK", file=sys.stderr)
+        if step.returncode:
+            sys.exit(step.stderr or step.stdout)
+result = run(rest)
+if not result.stdout:
+    sys.exit(tr("Setup failed. Run --doctor.","Ошибка настройки. Запустите --doctor."))
+report = json.loads(result.stdout)
+for row in report["results"]:
+    code = row["status"]
+    if row["route"] == "MISMATCH" or (code == "PASS" and row["route"] == "UNVERIFIED"):
+        code = row["route"]
+    elif code == "AUTH" and row["path"] == "fcc":
+        code = "FCC-AUTH"
+    url = "https://bormaxi8080.github.io/fcc-model-check/?lang="+args.lang+"#diag-"+code
+    note = tr(*advice[code])
+    row["diagnosis"] = dict(code=code, advice=note, url=url)
+    if not machine:
+        print(row["tier"],row["path"],row["probe"],row["status"],note)
+        if code != "PASS":
+            print(url)
+if machine:
+    print(json.dumps(report,ensure_ascii=False))
+sys.exit(result.returncode)
+PYCONTROL
+            ;;
+    esac
+done
 
 tiers=(FABLE OPUS SONNET HAIKU)
 direct=1
@@ -131,6 +208,7 @@ while (($#)); do
             ;;
         --help | -h)
             echo "Usage: $0 [--strict] [--json] [--stream | --tools | --all-probes] [--history FILE] [--parallel] [--require-route] [--tier NAME[,NAME...]] [--direct-only | --fcc-only] | --version"
+            echo "Diagnostics: --explain | --troubleshoot [--lang en|ru]"
             echo "Monitor: --watch SECONDS (repeat live probes until interrupted)"
             echo "Offline: [--stats 24h|7d | --compare] [--history FILE] [--json | --export csv|html|prometheus]"
             echo "Catalog: --list-models [--json]"
@@ -185,6 +263,8 @@ def key(row):
 
 def read_run(line):
     report = json.loads(line)
+    if report.get('schema_version','1.0') != '1.0':
+        raise ValueError
     timestamp = dt.datetime.fromisoformat(report['timestamp'].replace('Z','+00:00'))
     if timestamp.tzinfo is None or not isinstance(report['results'], list):
         raise ValueError
@@ -1533,7 +1613,7 @@ done
 finish() {
     if ((json)) || [[ -n "$history_file" ]]; then
         jq -cs --argjson start "$run_start" --arg probe "$probe" --arg version "$VERSION" --argjson exit_code "$1" \
-            '{duration_ms:([0, ((now * 1000 | floor)-$start)]|max),version:$version, probe:$probe, timestamp:(now | todateiso8601), exit_code:$exit_code,
+            '{schema_version:"1.0",duration_ms:([0, ((now * 1000 | floor)-$start)]|max),version:$version, probe:$probe, timestamp:(now | todateiso8601), exit_code:$exit_code,
               results:map(del(.code))}' "$tmp_dir/all" >"$tmp_dir/report" || exit 1
         if ((json)); then cat "$tmp_dir/report" >&3 || exit 1; fi
         if [[ -n "$history_file" ]]; then
