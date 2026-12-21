@@ -6,6 +6,11 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-21
+
+- Read JSON reports locally, inspect timings and routes, clear results and save a standalone HTML copy.
+- Check file size, reject malformed data and test that report content cannot create HTML elements or trigger requests.
+
 ## [1.8.0] - 2026-12-21
 
 - Build validated commands, explore 14 linked scenarios, switch language and follow route evidence in the interactive guide.

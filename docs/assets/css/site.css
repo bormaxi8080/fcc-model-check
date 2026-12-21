@@ -9,7 +9,7 @@ section,footer{border-top:1px solid var(--os-border)}
 section{padding:clamp(3rem,6vw,5rem) 0}
 .hero{display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:center;padding-block:clamp(4rem,8vw,8rem)}
 h1,h2,h3{margin:1rem 0;letter-spacing:-.04em}
-.hero h1{font-size:clamp(3rem,5.5vw,5.2rem);line-height:1.02;letter-spacing:-.065em}
+.hero h1{font-size:clamp(3rem,5.5vw,5.2rem);line-height:1.02;letter-spacing:-.048em}
 h2{font-size:clamp(2rem,4vw,3.3rem)}
 h3{font-size:1.35rem}
 em,b,.eyebrow,article h3{color:var(--os-accent);font-style:normal}
@@ -84,3 +84,11 @@ pre{margin-top:.5rem}
 [hidden]{display:none!important}
 .terminal table{line-height:1.4}
 #command{max-width:55rem}
+
+.filebox{display:grid;gap:.8rem;border:1px dashed var(--os-border);border-radius:1rem;padding:1.25rem;background:var(--os-panel)}
+input[type=file]::file-selector-button{padding:.65rem;border:0;border-radius:.4rem;background:var(--os-accent);color:var(--os-on-accent);cursor:pointer}
+.table-scroll{overflow:auto;max-width:100%}
+.table-scroll td,.table-scroll th{padding:.7rem;white-space:nowrap}
+caption{text-align:left;font-weight:700;margin-bottom:.8rem}
+#report table{font: .875rem/1.5 var(--os-mono)}
+#report .warn{font-weight:bold}

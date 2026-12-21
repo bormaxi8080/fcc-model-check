@@ -260,6 +260,10 @@ failed checks. New files are private (0600). Reports contain model identifiers,
 not prompts or raw response bodies. A history write error exits 1 even if
 the probe report itself indicates success.
 
+## Reading a report
+
+Save a completed run with `./fcc-model-check.sh --json > report.json`. Open it in the [local report viewer](https://bormaxi8080.github.io/fcc-model-check/#viewer). The viewer checks the input, renders fields as text and makes an offline HTML copy. No report is uploaded. Keep exported model names private. Use Clear to remove the rendered results.
+
 ## Website tools
 
 [Choose tiers and build commands](https://bormaxi8080.github.io/fcc-model-check/#builder) or open the [Russian interface](https://bormaxi8080.github.io/fcc-model-check/?lang=ru). Share a demo via its link or link directly to a reference entry. Run browser tests with Playwright and axe-core 4.10.3 installed (set AXE_PATH to the local axe.min.js file if needed).
