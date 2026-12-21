@@ -6,6 +6,11 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-21
+
+- Build validated commands, explore 14 linked scenarios, switch language and follow route evidence in the interactive guide.
+- Add separate installation instructions, CLI lookup, downloads, FAQ and structured metadata. Test Chromium, Firefox and WebKit with axe-core.
+
 ## [1.7.0] - 2026-12-21
 
 - Compare mappings with the NVIDIA catalog, accept ordered tier lists and run all three probe types in one command.

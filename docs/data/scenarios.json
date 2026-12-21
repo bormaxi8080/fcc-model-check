@@ -1,8 +1,160 @@
 [
-  {"name":"Route mismatch","direct":"PASS","fcc":"ERROR","route":"MISMATCH","exit":1,"hint":"SONNET returned the marker via a fallback. Compare the request ID with request.completed in the FCC log."},
-  {"name":"All checks pass","direct":"PASS","fcc":"PASS","route":"VERIFIED","exit":0,"hint":"All four markers match on both paths and the log confirms each upstream model."},
-  {"name":"Authentication failure","direct":"AUTH","fcc":"PASS","route":"VERIFIED","exit":1,"all":true,"hint":"The direct credential failed. Check the exported NVIDIA key and the first key in the configured array."},
-  {"name":"Rate limit","direct":"RATE-LIMIT","fcc":"RATE-LIMIT","route":"—","exit":2,"hint":"SONNET is rate limited. Reduce request frequency and check provider quotas before retrying."},
-  {"name":"Model retired","direct":"EOL","fcc":"EOL","route":"—","exit":1,"hint":"HTTP 410 means the model was retired. Replace MODEL_SONNET with an available model."},
-  {"name":"Provider outage","direct":"TEMPORARY","fcc":"TEMPORARY","route":"—","exit":2,"all":true,"hint":"Temporary failures persisted after retries. Check upstream availability before changing FCC settings."}
+  {
+    "name": "Route mismatch",
+    "direct": "PASS",
+    "fcc": "ERROR",
+    "route": "MISMATCH",
+    "exit": 1,
+    "hint": "SONNET returned the marker via a fallback. Compare the request ID with request.completed in the FCC log.",
+    "nameRu": "Подмена маршрута",
+    "hintRu": "Резервная модель вернула верный маркер. Сверьте событие request.completed для SONNET.",
+    "id": "route-mismatch"
+  },
+  {
+    "name": "All checks pass",
+    "direct": "PASS",
+    "fcc": "PASS",
+    "route": "VERIFIED",
+    "exit": 0,
+    "hint": "All four markers match on both paths and the log confirms each upstream model.",
+    "nameRu": "Все проверки пройдены",
+    "hintRu": "Оба пути и журнал подтверждают результат по всем уровням.",
+    "id": "all-checks-pass"
+  },
+  {
+    "name": "Authentication failure",
+    "direct": "AUTH",
+    "fcc": "PASS",
+    "route": "VERIFIED",
+    "exit": 1,
+    "all": true,
+    "hint": "The direct credential failed. Check the exported NVIDIA key and the first key in the configured array.",
+    "nameRu": "Отказ в доступе",
+    "hintRu": "Проверьте переменную NVIDIA и первый ключ массива.",
+    "id": "authentication-failure"
+  },
+  {
+    "name": "Rate limit",
+    "direct": "RATE-LIMIT",
+    "fcc": "RATE-LIMIT",
+    "route": "—",
+    "exit": 2,
+    "hint": "SONNET is rate limited. Reduce request frequency and check provider quotas before retrying.",
+    "nameRu": "Лимит запросов",
+    "hintRu": "Снизьте частоту и проверьте квоту.",
+    "id": "rate-limit"
+  },
+  {
+    "name": "Model retired",
+    "direct": "EOL",
+    "fcc": "EOL",
+    "route": "—",
+    "exit": 1,
+    "hint": "HTTP 410 means the model was retired. Replace MODEL_SONNET with an available model.",
+    "nameRu": "Модель отключена",
+    "hintRu": "HTTP 410. Замените MODEL_SONNET.",
+    "id": "model-retired"
+  },
+  {
+    "name": "Provider outage",
+    "direct": "TEMPORARY",
+    "fcc": "TEMPORARY",
+    "route": "—",
+    "exit": 2,
+    "all": true,
+    "hint": "Temporary failures persisted after retries. Check upstream availability before changing FCC settings.",
+    "nameRu": "Сбой провайдера",
+    "hintRu": "После повторов сбой сохраняется. Проверьте доступность сервиса.",
+    "id": "provider-outage"
+  },
+  {
+    "name": "Missing FCC log",
+    "direct": "PASS",
+    "fcc": "PASS",
+    "route": "UNVERIFIED",
+    "exit": 0,
+    "hint": "Set FCC_LOG to the server log. Add --require-route to make this an error.",
+    "nameRu": "Нет журнала",
+    "hintRu": "Укажите FCC_LOG. Флаг --require-route сделает отсутствие подтверждения ошибкой.",
+    "id": "missing-fcc-log"
+  },
+  {
+    "name": "FCC offline",
+    "direct": "PASS",
+    "fcc": "TEMPORARY",
+    "route": "—",
+    "exit": 2,
+    "hint": "Start FCC and verify FCC_URL.",
+    "nameRu": "FCC недоступен",
+    "hintRu": "Запустите FCC и проверьте FCC_URL.",
+    "id": "fcc-offline"
+  },
+  {
+    "name": "Invalid configuration",
+    "direct": "ERROR",
+    "fcc": "ERROR",
+    "route": "—",
+    "exit": 1,
+    "hint": "Run --check-config and correct MODEL_SONNET.",
+    "nameRu": "Ошибка настройки",
+    "hintRu": "Запустите --check-config и исправьте MODEL_SONNET.",
+    "id": "invalid-configuration"
+  },
+  {
+    "name": "Timeout",
+    "direct": "TEMPORARY",
+    "fcc": "PASS",
+    "route": "VERIFIED",
+    "exit": 2,
+    "hint": "Check direct connectivity and DIRECT_MAX_TIME.",
+    "nameRu": "Тайм-аут",
+    "hintRu": "Проверьте сеть и DIRECT_MAX_TIME.",
+    "id": "timeout"
+  },
+  {
+    "name": "Empty response",
+    "direct": "PASS",
+    "fcc": "INCONCLUSIVE",
+    "route": "VERIFIED",
+    "exit": 2,
+    "hint": "The larger token budget still produced no final text.",
+    "nameRu": "Пустой ответ",
+    "hintRu": "Даже с увеличенным лимитом токенов модель не вернула текст.",
+    "id": "empty-response"
+  },
+  {
+    "name": "Retry succeeded",
+    "direct": "PASS",
+    "fcc": "PASS",
+    "route": "VERIFIED",
+    "exit": 0,
+    "hint": "A second attempt succeeded after a temporary failure. Review total_ms.",
+    "nameRu": "Повтор успешен",
+    "hintRu": "Вторая попытка прошла. Сравните total_ms и latency_ms.",
+    "id": "retry-succeeded"
+  },
+  {
+    "name": "Streaming failure",
+    "direct": "PASS",
+    "fcc": "ERROR",
+    "route": "—",
+    "exit": 1,
+    "hint": "The SSE stream ended before message_stop.",
+    "flag": "--stream",
+    "nameRu": "Обрыв потока",
+    "hintRu": "Поток SSE оборвался до message_stop.",
+    "id": "streaming-failure"
+  },
+  {
+    "name": "Tool calling failure",
+    "direct": "INCONCLUSIVE",
+    "fcc": "PASS",
+    "route": "VERIFIED",
+    "exit": 2,
+    "hint": "Check tool support. The marker argument did not match.",
+    "flag": "--tools",
+    "nameRu": "Ошибка инструмента",
+    "hintRu": "Проверьте поддержку инструментов. Аргумент не совпал с маркером.",
+    "id": "tool-calling-failure"
+  }
 ]

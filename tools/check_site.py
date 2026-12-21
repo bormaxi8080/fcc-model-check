@@ -1,4 +1,6 @@
 """Run in CI against a temporary loopback server serving only the Pages directory."""
+import os
+import sys
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -10,9 +12,10 @@ root = Path(__file__).resolve().parents[1]
 handler = partial(SimpleHTTPRequestHandler, directory=str(root / "docs"))
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
-    browser = pw.chromium.launch()
+    engine = sys.argv[1] if len(sys.argv) > 1 else "chromium"
+    browser = getattr(pw, engine).launch()
     for width in [320, 768, 1440]:
-        page = browser.new_page(viewport={"width": width, "height": 900})
+        page = browser.new_page(color_scheme="dark", viewport={"width": width, "height": 900})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
@@ -20,12 +23,25 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         page.wait_for_selector("#scenario:enabled")
         page.wait_for_selector("#releases details")
         assert page.locator("#version").inner_text()
-        assert page.locator("#scenario option").count() == 6
-        for i, code in enumerate([1, 0, 1, 2, 1, 2]):
+        assert page.locator("#scenario option").count() == 14
+        for i, code in enumerate([1, 0, 1, 2, 1, 2, 0, 2, 1, 2, 2, 0, 1, 2]):
             page.select_option("#scenario", index=i)
             assert f"Exit {code}" in page.inner_text("#result")
             assert page.locator("#result tbody tr").count() == 4
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        page.wait_for_selector("#reference details")
+        page.select_option("select[name=path]", "--direct-only")
+        assert page.is_disabled("[name=require-route]")
+        page.check("[name=history]")
+        page.check("[name=dry-run]")
+        assert "--history" not in page.inner_text("#output")
+        assert "--dry-run" in page.inner_text("#output")
+        if width == 1440:
+            page.add_script_tag(path=os.getenv("AXE_PATH", "node_modules/axe-core/axe.min.js"))
+            violations = page.evaluate("""async () => (await axe.run(document, {
+                runOnly:{type:'tag', values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}
+            })).violations.map(v => [v.id, v.nodes.map(n => n.target)])""")
+            assert not violations, violations
         coffee = page.get_by_role("link", name="Buy Me a Coffee", exact=True)
         assert coffee.is_visible()
         assert coffee.get_attribute("href") == "https://buymeacoffee.com/osintech"
@@ -54,6 +70,14 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             .map(a => a.hash.slice(1)).filter(id => !document.getElementById(id))""")
         assert not missing, missing
         page.evaluate("document.documentElement.style.fontSize = '200%'")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        page.goto(f"http://127.0.0.1:{server.server_port}/?lang=ru&demo=timeout#ref-fcc_log")
+        page.wait_for_selector("#ref-fcc_log[open]")
+        page.wait_for_selector("#scenario:enabled")
+        assert page.input_value("#scenario") == "timeout"
+        assert page.text_content("#scenario option:checked") == "Тайм-аут"
+        assert "Код 2" in page.inner_text("#result")
+        assert page.get_attribute("html", "lang") == "ru"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
         assert not errors, errors
         page.close()

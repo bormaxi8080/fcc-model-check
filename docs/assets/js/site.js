@@ -1,40 +1,109 @@
-const theme = document.querySelector('#theme');
-function setTheme(mode) {
+'use strict';
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const ru = params.get('lang') === 'ru';
+const tr = (en, russian) => ru ? russian : en;
+document.documentElement.lang = tr('en', 'ru');
+if (ru) {
+  for (const el of document.querySelectorAll('[data-ru]')) el.textContent = el.dataset.ru;
+  $('language').textContent = 'EN';
+  $('language').lang = 'en';
+}
+function languageLink() {
+  const target = new URL(location.href);
+  target.searchParams.set('lang', tr('ru', 'en'));
+  $('language').href = target.href;
+}
+languageLink();
+window.addEventListener('hashchange', languageLink);
+
+const scheme = matchMedia('(prefers-color-scheme: light)');
+let preference;
+try { preference = localStorage.getItem('fcc-theme'); } catch {}
+function applyTheme() {
+  const mode = preference || (scheme.matches ? 'light' : 'dark');
   document.body.dataset.theme = mode;
-  theme.textContent = mode === 'dark' ? 'Light theme' : 'Dark theme';
+  $('theme').textContent = mode === 'dark' ? tr('Light theme', 'Светлая') : tr('Dark theme', 'Тёмная');
   document.querySelector('.os-brand img').src = 'assets/brand/mark-on-' + mode + '.svg';
 }
-theme.onclick = () => {
-  const mode = document.body.dataset.theme === 'dark' ? 'light' : 'dark';
-  setTheme(mode);
-  try { localStorage.setItem('fcc-theme', mode); } catch {}
+$('theme').onclick = () => {
+  preference = document.body.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('fcc-theme', preference); } catch {}
+  applyTheme();
 };
-try { if (localStorage.getItem('fcc-theme') === 'light') setTheme('light'); } catch {}
+scheme.addEventListener('change', applyTheme);
+applyTheme();
 
 for (const block of document.querySelectorAll('pre')) {
   const button = document.createElement('button');
-  button.className = 'os-button';
-  button.textContent = 'Copy';
+  button.type = 'button';
+  button.className = 'os-button copy';
+  button.textContent = tr('Copy', 'Копировать');
   button.onclick = async () => {
     try {
       await navigator.clipboard.writeText(block.querySelector('code').textContent);
-      button.textContent = 'Copied';
-    } catch { button.textContent = 'Select and copy manually'; }
-    setTimeout(() => { button.textContent = 'Copy'; }, 2500);
+      button.textContent = tr('Copied', 'Готово');
+    } catch { button.textContent = tr('Copy manually', 'Скопируйте вручную'); }
+    setTimeout(() => { button.textContent = tr('Copy', 'Копировать'); }, 2000);
   };
   block.before(button);
 }
-const search = document.querySelector('#search');
-const matches = document.querySelector('#matches');
-fetch('data/reference.json').then(response => response.json()).then(items => {
-  const reference = document.querySelector('#reference');
-  for (const [title, description] of items) {
+
+const form = $('command');
+let flagHelp = [];
+function build() {
+  const inputs = form.elements;
+  const dry = inputs['dry-run'].checked;
+  const path = inputs.namedItem('path').value;
+  for (const [name, disabled] of [['require-route', path === '--direct-only'], ['history', dry]]) {
+    inputs[name].disabled = disabled;
+    if (disabled) inputs[name].checked = false;
+  }
+  const data = new FormData(form);
+  const tiers = data.getAll('tier');
+  const args = [];
+  if (tiers.length < 4) args.push('--tier', tiers.join(','));
+  if (path) args.push(path);
+  if (data.get('probe')) args.push(data.get('probe'));
+  for (const flag of ['strict','require-route','parallel','json','dry-run']) {
+    if (data.has(flag)) args.push('--' + flag);
+  }
+  if (data.has('history')) args.push('--history', '"$HOME/.fcc/checks.jsonl"');
+  const n = tiers.length * (path ? 1 : 2) * (data.get('probe') === '--all-probes' ? 3 : 1);
+  $('budget').textContent = !n ? tr('Select a tier.', 'Выберите уровень.') :
+    (dry ? tr('Offline preview · ', 'Без сети · ') : '') + n + tr(' initial requests before retries', ' запросов без учёта повторов');
+  $('output').textContent = n ? ['./fcc-model-check.sh', ...args].join(' ') : '';
+  form.querySelector('.copy').disabled = !n;
+  $('explain').textContent = flagHelp.filter(([f]) => args.includes(f))
+    .map(([f,en,r]) => f + ' — ' + tr(en,r)).join(' · ');
+}
+form.onchange = build;
+form.onsubmit = event => event.preventDefault();
+build();
+
+async function loadData(name) {
+  const response = await fetch('data/' + name + '.json');
+  if (!response.ok) throw Error(name);
+  return response.json();
+}
+const search = $('search');
+const reference = $('reference');
+Promise.all(['reference','reference.ru','flags'].map(loadData)).then(([items, translations, flags]) => {
+  flagHelp = flags;
+  build();
+  for (const [title, description, russian] of items.concat(flags)) {
     const item = document.createElement('details');
+    item.id = 'ref-' + title.toLowerCase().replace(/^--/,'').replaceAll(' ', '-');
     const label = document.createElement('summary');
     label.textContent = title;
     const text = document.createElement('p');
-    text.textContent = description;
-    item.append(label, text);
+    const defaults = description.split('Default — ')[1];
+    text.textContent = tr(description, russian || translations[title] +
+      (defaults ? ' · По умолчанию — ' + defaults : ''));
+    const link = document.createElement('a');
+    link.href = '#' + item.id;
+    link.textContent = tr('Link to entry', 'Ссылка на пункт');
+    item.append(label, text, link);
     reference.append(item);
   }
   search.oninput = () => {
@@ -44,22 +113,33 @@ fetch('data/reference.json').then(response => response.json()).then(items => {
       item.hidden = !item.textContent.toLowerCase().includes(query);
       if (!item.hidden) count++;
     }
-    matches.textContent = count ? count + ' entries' : 'No matches. Try a shorter search.';
+    $('matches').textContent = count ? tr('Entries · ', 'Найдено · ') + count : tr('No matches', 'Совпадений нет');
   };
+  function openEntry() {
+    const entry = $(location.hash.slice(1));
+    if (entry?.parentElement === reference) {
+      search.value = '';
+      search.oninput();
+      entry.open = true;
+      entry.scrollIntoView();
+    }
+  }
   search.oninput();
-}).catch(() => { matches.textContent = 'Reference unavailable. Use the GitHub link below.'; });
+  openEntry();
+  window.addEventListener('hashchange', openEntry);
+}).catch(() => { $('matches').textContent = tr('See README on GitHub.', 'Смотрите README на GitHub.'); });
 
-fetch('data/releases.json').then(response => response.json()).then(entries => {
-  document.querySelector('#version').textContent = 'v' + entries[0].version;
-  const releases = document.querySelector('#releases');
+loadData('releases').then(entries => {
+  $('version').textContent = 'v' + entries[0].version;
   for (const entry of entries) {
     const details = document.createElement('details');
     const summary = document.createElement('summary');
     summary.textContent = 'v' + entry.version + ' · ' + entry.date;
     const notes = document.createElement('p');
     notes.textContent = entry.notes.replace(/^### /gm, '').replace(/^- /gm, '• ').replaceAll(String.fromCharCode(96), '');
+    notes.lang = 'en';
     details.append(summary, notes);
     details.open = entry === entries[0];
-    releases.append(details);
+    $('releases').append(details);
   }
-}).catch(() => { document.querySelector('#releases').textContent = 'See the full history on GitHub.'; });
+}).catch(() => { $('releases').textContent = tr('See GitHub.', 'Смотрите GitHub.'); });

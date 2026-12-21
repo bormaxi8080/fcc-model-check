@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://bormaxi8080.github.io/fcc-model-check/sitemap.xml

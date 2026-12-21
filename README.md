@@ -260,6 +260,10 @@ failed checks. New files are private (0600). Reports contain model identifiers,
 not prompts or raw response bodies. A history write error exits 1 even if
 the probe report itself indicates success.
 
+## Website tools
+
+[Choose tiers and build commands](https://bormaxi8080.github.io/fcc-model-check/#builder) or open the [Russian interface](https://bormaxi8080.github.io/fcc-model-check/?lang=ru). Share a demo via its link or link directly to a reference entry. Run browser tests with Playwright and axe-core 4.10.3 installed (set AXE_PATH to the local axe.min.js file if needed).
+
 ## Website maintenance
 
 The static site uses OSINTech 1.17.0 styles and approved brand assets. After

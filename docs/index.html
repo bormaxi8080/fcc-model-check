@@ -22,93 +22,128 @@
   <link rel="stylesheet" href="assets/css/site.css">
   <script defer src="assets/js/site.js"></script>
   <script defer src="assets/js/demo.js"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"FCC Model Check","operatingSystem":"macOS, Linux","applicationCategory":"DeveloperApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"codeRepository":"https://github.com/bormaxi8080/fcc-model-check"}</script>
 </head>
 <body class="os-kit" data-theme="dark">
-  <a href="#main" class="skip">Skip to content</a>
+  <a href="#main" class="skip"><span data-ru="К содержимому">Skip to content</span></a>
   <header>
     <a class="os-brand" href="./"><img width="32" height="32" alt="" src="assets/brand/mark-on-dark.svg">OSINTech</a>
     <nav aria-label="Main">
-      <a href="#routes">How it works</a>
-      <a href="#start">Quick start</a>
-      <a href="#guide">Reference</a>
-      <a href="#changes">Changelog</a>
+      <a href="#start"><span data-ru="Установка">Install</span></a>
+      <a href="#builder"><span data-ru="Команда">Builder</span></a>
+      <a href="#guide"><span data-ru="Справка">Reference</span></a>
+      <a href="#changes"><span data-ru="Версии">Releases</span></a>
+    </nav>
+    <div class="controls">
       <a class="os-coffee" href="https://buymeacoffee.com/osintech" target="_blank" rel="noopener noreferrer">
         <img src="assets/brand/buy-me-a-coffee.svg" width="200" height="48" alt="Buy Me a Coffee">
       </a>
+      <a class="os-button" id="language" href="?lang=ru" lang="ru">RU</a>
       <button id="theme" class="os-button" type="button">Light theme</button>
-    </nav>
+    </div>
   </header>
   <main id="main">
     <section class="hero">
       <div>
         <div class="eyebrow">FCC MODEL CHECK <span id="version"></span> · MIT</div>
-        <h1><span class="visually-hidden">FCC Model Check. </span>Know which model <em>actually answers.</em></h1>
-        <p>Check NVIDIA NIM directly, test Free Claude Code aliases and verify the route behind each reply.</p>
-        <nav aria-label="Get started">
-          <a class="os-button os-primary" href="#start">Get started ↓</a>
-          <a class="os-button" href="https://github.com/bormaxi8080/fcc-model-check">View on GitHub ↗</a>
+        <h1><span class="visually-hidden">FCC Model Check. </span><span data-ru="Узнайте, какая модель">Know which model</span> <em><span data-ru="отвечает.">actually answers.</span></em></h1>
+        <p><span data-ru="Сравните ответы NVIDIA NIM напрямую и через Free Claude Code. Проверьте по журналу, какая модель обработала запрос.">Check NVIDIA NIM directly, test Free Claude Code aliases and verify the route behind each reply.</span></p>
+        <nav aria-label="Start">
+          <a class="os-button os-primary" href="#start"><span data-ru="Начать ↓">Get started ↓</span></a>
+          <a class="os-button" href="https://github.com/bormaxi8080/fcc-model-check/releases/latest/download/fcc-model-check.sh"><span data-ru="Скачать скрипт">Download script</span></a>
+          <a href="https://github.com/bormaxi8080/fcc-model-check">GitHub ↗</a>
         </nav>
       </div>
-      <div id="terminal" class="terminal" role="region" aria-label="Interactive example with synthetic data">
-        <div class="bar">~/fcc-model-check <span>SIMULATION</span></div>
-        <code><b>$</b> ./fcc-model-check.sh --strict</code>
-        <div id="result" aria-live="polite">Loading synthetic examples…</div>
-        <label for="scenario">Scenario</label>
+      <div id="terminal" class="terminal" role="region" aria-label="Demo">
+        <div class="bar">~/fcc-model-check <span data-ru="Демонстрация">Simulation</span></div>
+        <code><b>$</b> ./fcc-model-check.sh --strict<span id="demo-flags"></span></code>
+        <div id="result" aria-live="polite">…</div>
+        <label for="scenario"><span data-ru="Сценарий">Scenario</span></label>
         <select class="os-field" id="scenario" disabled></select>
+        <a id="share" href="#terminal"><span data-ru="Ссылка на пример">Link to example</span></a>
       </div>
     </section>
     <section id="routes">
-      <div class="eyebrow">01 / Request paths</div>
-      <h2>One model, two checks</h2>
-      <div class="os-cards">
-        <article><h3>Direct → NVIDIA NIM</h3><p>Ask the configured model for an exact marker. This isolates provider and key errors.</p></article>
-        <article><h3>Alias → FCC → NIM</h3><p>Send the same kind of check through a Claude alias. Compare final text without thinking blocks.</p></article>
-        <article><h3>Request ID → FCC log</h3><p>Match the completed event to the configured model. Even a correct answer can come from a fallback.</p></article>
+      <div class="eyebrow">01 / <span data-ru="Путь запроса">Request paths</span></div>
+      <h2><span data-ru="Одна модель, две проверки">One model, two checks</span></h2>
+      <p><span data-ru="Выберите сценарий выше и проследите путь SONNET.">Select a scenario above to trace the result for SONNET.</span></p>
+      <div class="flow">
+        <div><span>01</span> NVIDIA NIM <strong id="direct-state"></strong></div>
+        <div><span>02</span> FCC → NIM <strong id="fcc-state"></strong></div>
+        <div><span>03</span> request.completed <strong id="route-state"></strong></div>
       </div>
+      <p id="advice"></p>
     </section>
     <section id="start">
-      <div class="eyebrow">02 / Quick start</div>
-      <h2>Run locally</h2>
-      <p>Use Bash 3.2+, curl 7.55+, jq and Python 3. Start FCC and configure your model mappings and NVIDIA key in <code>~/.fcc/.env</code>.</p>
-      <pre><code>python3 -m pip install python-dotenv
-git clone https://github.com/bormaxi8080/fcc-model-check.git
+      <div class="eyebrow">02 / <span data-ru="Быстрый старт">Quick start</span></div>
+      <h2><span data-ru="Локальный запуск">Run locally</span></h2>
+      <p><span data-ru="Понадобятся Bash 3.2+, curl 7.55+, jq и Python 3.9+. Откройте терминал и установите зависимости для своей ОС.">Use Bash 3.2+, curl 7.55+, jq and Python 3.9+. Open a terminal and install the prerequisites for your system.</span></p>
+      <div class="os-cards">
+        <article><h3>macOS · Homebrew</h3><pre><code>brew install git jq python</code></pre></article>
+        <article><h3>Linux · Debian / Ubuntu</h3><pre><code>sudo apt update
+sudo apt install git curl jq python3-venv</code></pre></article>
+      </div>
+      <pre><code>git clone https://github.com/bormaxi8080/fcc-model-check.git
 cd fcc-model-check
-./fcc-model-check.sh --doctor
-./fcc-model-check.sh --dry-run
-./fcc-model-check.sh --strict</code></pre>
-      <details><summary>Configuration example and probe options</summary>
-        <p>Set MODEL_FABLE, MODEL_OPUS, MODEL_SONNET and MODEL_HAIKU in your local FCC file. Replace this example with an available model.</p>
-        <pre><code>MODEL_OPUS=nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b</code></pre>
-        <p>Check one tier, require route evidence or collect monitoring data.</p>
-        <pre><code>./fcc-model-check.sh --tier opus --fcc-only --require-route
-./fcc-model-check.sh --direct-only --stream
-./fcc-model-check.sh --tools --strict
-./fcc-model-check.sh --parallel --json --history "$HOME/.fcc/checks.jsonl"</code></pre>
-      </details>
-      <p>The script sends synthetic prompts and leaves your FCC configuration unchanged. Requests may consume provider quota.</p>
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install python-dotenv</code></pre>
+      <p><span data-ru="Укажите MODEL_FABLE, MODEL_OPUS, MODEL_SONNET, MODEL_HAIKU и NVIDIA_NIM_API_KEY в ~/.fcc/.env и запустите FCC. Выполняйте команды по очереди. Только последняя обращается к моделям и может расходовать квоту.">Configure MODEL_FABLE, MODEL_OPUS, MODEL_SONNET, MODEL_HAIKU and NVIDIA_NIM_API_KEY in ~/.fcc/.env. Start FCC. Run these checks individually. Only the last command sends model requests and may consume quota.</span></p>
+      <pre><code>./fcc-model-check.sh --doctor</code></pre>
+      <pre><code>./fcc-model-check.sh --dry-run</code></pre>
+      <pre><code>./fcc-model-check.sh --strict</code></pre>
+      <a href="https://github.com/bormaxi8080/fcc-model-check#configuration-and-credentials"><span data-ru="Примеры настроек ↗">Configuration examples ↗</span></a>
+    </section>
+    <section id="builder">
+      <div class="eyebrow">03 / CLI</div>
+      <h2><span data-ru="Соберите команду">Build a command</span></h2>
+      <form id="command">
+        <fieldset><legend><span data-ru="Уровни моделей">Model tiers</span></legend>
+        <label><input type="checkbox" name="tier" value="fable" checked> FABLE</label>
+<label><input type="checkbox" name="tier" value="opus" checked> OPUS</label>
+<label><input type="checkbox" name="tier" value="sonnet" checked> SONNET</label>
+<label><input type="checkbox" name="tier" value="haiku" checked> HAIKU</label>
+        </fieldset>
+        <div class="pair">
+          <label><span data-ru="Маршрут">Path</span><select class="os-field" name="path"><option value="" data-ru="Оба пути">Both paths</option><option value="--direct-only" data-ru="Напрямую">Direct only</option><option value="--fcc-only" data-ru="Через FCC">FCC only</option></select></label>
+          <label><span data-ru="Проверка">Probe</span><select class="os-field" name="probe"><option value="" data-ru="Текст">Text</option><option value="--stream" data-ru="Поток">Streaming</option><option value="--tools" data-ru="Инструменты">Tool calling</option><option value="--all-probes" data-ru="Все три">All three</option></select></label>
+        </div>
+        <fieldset><legend><span data-ru="Параметры">Options</span></legend>
+        <label><input type="checkbox" name="strict" checked> <span data-ru="Строгий режим">Strict mode</span></label>
+<label><input type="checkbox" name="require-route"> <span data-ru="Подтверждать маршрут">Require route proof</span></label>
+<label><input type="checkbox" name="parallel"> <span data-ru="Параллельно">Parallel tiers</span></label>
+<label><input type="checkbox" name="json"> <span data-ru="Вывод JSON">JSON output</span></label>
+<label><input type="checkbox" name="history"> <span data-ru="Сохранять историю">Save history</span></label>
+<label><input type="checkbox" name="dry-run"> <span data-ru="Без запросов">Dry run</span></label>
+        </fieldset>
+        <p id="budget" role="status"></p>
+        <pre><code id="output"></code></pre>
+        <p id="explain"></p>
+      </form>
     </section>
     <section id="guide">
-      <div class="eyebrow">03 / Reference</div>
-      <h2>Troubleshooting</h2>
-      <p>Search by HTTP code, route status or configuration variable. This page only uses synthetic examples. Keep your credentials local.</p>
-      <label for="search">Filter reference</label>
-      <input class="os-field" type="search" id="search" placeholder="Try 429, route or FCC_LOG">
-      <p id="matches" role="status"></p>
-      <div id="reference"></div>
-      <a href="https://github.com/bormaxi8080/fcc-model-check#configuration-and-credentials">Full configuration on GitHub ↗</a>
+      <div class="eyebrow">04 / <span data-ru="Справочник">Reference</span></div>
+      <h2><span data-ru="Параметры и диагностика">Flags & troubleshooting</span></h2>
+      <label for="search"><span data-ru="Поиск по параметру, коду HTTP или переменной">Search by flag, HTTP code or variable</span></label>
+      <input class="os-field" type="search" id="search" placeholder="429, --stream, FCC_LOG">
+      <p id="matches" role="status"></p><div id="reference"></div>
+    </section>
+    <section id="faq"><h2>FAQ</h2>
+    <details><summary><span data-ru="Демо расходует квоту?">Does the demo use my quota?</span></summary><p><span data-ru="Нет. Примеры используют вымышленные данные без обращения к FCC и NVIDIA.">No. The examples use synthetic data and never contact FCC or NVIDIA.</span></p></details>
+<details><summary><span data-ru="Почему правильный ответ может не пройти проверку?">Why can a correct answer fail?</span></summary><p><span data-ru="Резервная модель может вернуть верный маркер. Несовпадение маршрута всегда означает ошибку.">A fallback model may return the marker. A route mismatch always fails.</span></p></details>
+<details><summary><span data-ru="Почему маршрут не подтверждён?">Why is the route unverified?</span></summary><p><span data-ru="Проверьте идентификатор запроса и доступ к журналу нужного сервера. Сам по себе строгий режим допускает отсутствие подтверждения.">Check the request ID and access to the matching server log. Strict mode alone allows missing evidence.</span></p></details>
     </section>
     <section id="changes">
-      <div class="eyebrow">04 / Project history</div>
-      <h2>Changelog</h2>
+      <h2><span data-ru="Выпуски">Releases</span></h2>
+      <nav><a href="https://github.com/bormaxi8080/fcc-model-check/releases/latest"><span data-ru="Последняя версия ↗">Latest release ↗</span></a><a href="https://github.com/bormaxi8080/fcc-model-check/releases/latest/download/SHA256SUMS">SHA-256</a></nav>
       <div id="releases"></div>
-      <p><a href="https://github.com/bormaxi8080/fcc-model-check/blob/main/CHANGELOG.md">Read on GitHub ↗</a></p>
     </section>
   </main>
   <footer>
     <a href="https://github.com/bormaxi8080/fcc-model-check">GitHub</a>
     <a href="https://github.com/bormaxi8080/fcc-model-check/issues">Issues</a>
     <a href="https://github.com/bormaxi8080/fcc-model-check/blob/main/LICENSE">MIT License</a>
-    <a href="https://github.com/bormaxi8080?tab=repositories">More projects ↗</a>
+    <a href="https://github.com/bormaxi8080?tab=repositories">OSINTech ↗</a>
   </footer>
 </body>
 </html>

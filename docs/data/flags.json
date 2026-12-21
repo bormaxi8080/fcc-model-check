@@ -1,0 +1,92 @@
+[
+  [
+    "--help",
+    "Show usage",
+    "Показать справку"
+  ],
+  [
+    "--version",
+    "Print version",
+    "Показать версию"
+  ],
+  [
+    "--tier",
+    "Select one or more tiers, separated by commas",
+    "Уровни через запятую"
+  ],
+  [
+    "--direct-only",
+    "Skip FCC",
+    "Напрямую без FCC"
+  ],
+  [
+    "--fcc-only",
+    "Skip direct requests",
+    "Только через FCC"
+  ],
+  [
+    "--strict",
+    "Exit 2 for unresolved temporary or semantic issues",
+    "Код 2 при временных сбоях или неточном ответе"
+  ],
+  [
+    "--require-route",
+    "Fail on missing route evidence",
+    "Ошибка без подтверждения маршрута"
+  ],
+  [
+    "--json",
+    "Emit a JSON object",
+    "Вывести JSON"
+  ],
+  [
+    "--history",
+    "Append to a private JSONL file",
+    "Дописывать историю в JSONL"
+  ],
+  [
+    "--stream",
+    "Measure time to first text delta and check the final SSE event",
+    "Измерить время до начала текста и проверить конец SSE"
+  ],
+  [
+    "--tools",
+    "Validate a synthetic tool call without execution",
+    "Проверить вызов без выполнения"
+  ],
+  [
+    "--all-probes",
+    "Run text, stream and tool checks",
+    "Проверить текст, поток и инструменты"
+  ],
+  [
+    "--parallel",
+    "Run tiers concurrently",
+    "Проверять уровни одновременно"
+  ],
+  [
+    "--doctor",
+    "Check dependencies and FCC TCP reachability",
+    "Проверить окружение и доступность FCC"
+  ],
+  [
+    "--dry-run",
+    "Plan requests offline",
+    "Показать план без сети"
+  ],
+  [
+    "--check-config",
+    "Check mappings without sending requests",
+    "Проверить настройки без запросов"
+  ],
+  [
+    "--list-models",
+    "Compare mappings with NVIDIA catalog",
+    "Сверить модели с каталогом NVIDIA"
+  ],
+  [
+    "NVIDIA_MODELS_URL",
+    "Trusted model catalog endpoint",
+    "Доверенный адрес каталога моделей"
+  ]
+]
