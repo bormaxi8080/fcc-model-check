@@ -2,6 +2,13 @@
 
 set -u
 
+readonly VERSION='1.0.0'
+
+if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
+    printf 'fcc-model-check %s\n' "$VERSION"
+    exit 0
+fi
+
 FCC_ENV="${FCC_ENV:-$HOME/.fcc/.env}"
 FCC_URL="${FCC_URL:-http://127.0.0.1:8082}"
 FCC_TOKEN="${FCC_TOKEN:-freecc}"
@@ -32,7 +39,7 @@ for arg in "$@"; do
     case "$arg" in
         --strict) STRICT=1 ;;
         --help|-h)
-            echo "Usage: $0 [--strict]"
+            echo "Usage: $0 [--strict] | --version"
             echo "Strict mode: exit 2 for temporary failures or inconclusive semantics."
             exit 0
             ;;

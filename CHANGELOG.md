@@ -1,0 +1,28 @@
+# Changelog
+
+This project follows [Semantic Versioning](https://semver.org/). The public
+interface covers CLI options, configuration variables and exit codes.
+The standalone script reports its version with `fcc-model-check.sh --version`.
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-21
+
+First versioned release, based on commit `484880e`.
+
+### Added
+
+- Added `--version` to print the version without loading FCC settings or
+  contacting a provider.
+
+### Existing behavior
+
+- Check FABLE, OPUS, SONNET and HAIKU directly through NVIDIA NIM and
+  through their FCC aliases. Compare final text against an expected marker.
+- Read plain keys and JSON key arrays from dotenv or the environment.
+- Correlate FCC request IDs with log entries to detect unexpected routes.
+- Retry transient failures and optionally retry empty or truncated FCC
+  responses with a larger token budget.
+- Return exit code 1 for hard failures. In strict mode, return 2 for
+  remaining temporary, rate-limited or inconclusive results when there
+  are no hard failures.
