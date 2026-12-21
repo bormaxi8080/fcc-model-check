@@ -287,6 +287,13 @@ class ModelCheckTests(unittest.TestCase):
         self.assert_status(result, 1)
         self.assertEqual(self.server.state["requests"], [])
 
+    def test_extra_probes(self):
+        for kind in ["unicode","structured","conversation","system","parallel-tools","long-context"]:
+            result = self.run_check(args=("--tier","opus","--capability",kind,"--json"))
+            self.assert_status(result,0 if kind=="unicode" else 2)
+            self.assertEqual(json.loads(result.stdout)["probe"],kind)
+        self.assertGreater(len(self.server.state["requests"][-1][2]["messages"][0]["content"]),50000)
+
     def test_threshold_monitor(self):
         result = self.run_check(args=("--max-latency","999999","--json","--tier","opus"))
         self.assert_status(result,0)

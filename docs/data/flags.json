@@ -173,5 +173,10 @@
     "--notify",
     "desktop, webhook, discord or telegram",
     "desktop, webhook, discord или telegram"
+  ],
+  [
+    "--capability",
+    "structured, system, conversation, unicode, parallel-tools or long-context",
+    "structured, system, conversation, unicode, parallel-tools или long-context"
   ]
 ]

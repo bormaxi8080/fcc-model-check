@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-21
+
+- Select one extra probe per run. Long context sends 8192 filler words and can consume substantial quota. No tool is executed.
+
 ## [1.15.0] - 2026-12-21
 
 - Monitor strict runs with thresholds. Set FCC_WEBHOOK_URL for HTTPS or FCC_TELEGRAM_TOKEN and FCC_TELEGRAM_CHAT. Send only incident and recovery text when explicitly enabled. History retains original probes.

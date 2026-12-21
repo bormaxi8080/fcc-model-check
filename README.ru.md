@@ -69,3 +69,6 @@ python3 -m pip install python-dotenv
 - `--max-ttft` — Лимит до первого текста потока в мс
 - `--alert-after` — Число ошибок подряд для уведомления с --watch
 - `--notify` — desktop, webhook, discord или telegram
+
+## 1.16.0 · Дополнительные проверки запускаются по одной. Длинный контекст добавляет 8192 слова и расходует квоту. Вызовы инструментов не исполняются.
+- `--capability` — structured, system, conversation, unicode, parallel-tools или long-context

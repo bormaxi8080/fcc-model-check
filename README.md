@@ -322,3 +322,6 @@ viewport widths before deploying only `docs/` from main to GitHub Pages.
 - `--max-ttft` — First text limit in ms for streaming
 - `--alert-after` — Consecutive failures before notification with --watch
 - `--notify` — desktop, webhook, discord or telegram
+
+## 1.16.0 · Select one extra probe per run. Long context sends 8192 filler words and can consume substantial quota. No tool is executed.
+- `--capability` — structured, system, conversation, unicode, parallel-tools or long-context

@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.15.0'
+readonly VERSION='1.16.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -365,6 +365,19 @@ while (($#)); do
             fi
             history_file="$1"
             ;;
+        --capability)
+            [[ "$probe" == text ]] || exit 1
+            case "${2:-}" in
+                structured | system | conversation | unicode | parallel-tools | long-context)
+                    probe="$2"
+                    shift
+                    ;;
+                *)
+                    echo "Invalid capability" >&2
+                    exit 1
+                    ;;
+            esac
+            ;;
         --stream | --tools | --all-probes)
             if [[ "$probe" != text ]]; then
                 echo "ERROR: select one probe type" >&2
@@ -403,6 +416,7 @@ while (($#)); do
             echo "Direct credentials: --key-index N | --check-keys [--tier NAME]"
             echo "Benchmark: --benchmark [--runs N] [--baseline FILE] [--dry-run]"
             echo "Monitor limits: --max-latency MS --max-ttft MS --notify CHANNEL --alert-after N"
+            echo "Extended probe: --capability structured|system|conversation|unicode|parallel-tools|long-context"
             echo "Diagnostics: --explain | --troubleshoot [--lang en|ru]"
             echo "Monitor: --watch SECONDS (repeat live probes until interrupted)"
             echo "Offline: [--stats 24h|7d | --compare] [--history FILE] [--json | --export csv|html|prometheus]"
@@ -475,7 +489,7 @@ def read_run(line):
                 row[k] is not None and (type(row[k]) is not int or row[k]<0)
                 for k in ('latency_ms','total_ms','ttft_ms','attempts')):
             raise ValueError
-        if row['status'] not in ('PASS','ERROR','AUTH','RATE-LIMIT','TEMPORARY','404','INCONCLUSIVE','EOL') or row['probe'] not in ('text','stream','tools') or row['route'] not in (None,'MISMATCH','VERIFIED','UNVERIFIED'):
+        if row['status'] not in ('PASS','ERROR','AUTH','RATE-LIMIT','TEMPORARY','404','INCONCLUSIVE','EOL') or row['probe'] not in ('text', 'stream', 'tools', 'structured', 'unicode', 'system', 'conversation', 'parallel-tools', 'long-context') or row['route'] not in (None,'MISMATCH','VERIFIED','UNVERIFIED'):
             raise ValueError
         rows.append(row)
     return rows
@@ -967,8 +981,24 @@ PYROUTE
 prepare_probe() {
     case "$probe" in
         stream) jq -c '.stream=true' ;;
-        tools)
-            jq -c --arg path "$1" --arg marker "$2" '
+        structured | system | conversation | unicode | long-context)
+            jq -c --arg path "$1" --arg marker "$2" --arg kind "$probe" '
+              if $kind=="structured" then
+                .messages[0].content=("Reply with exactly this JSON object: "+({marker:$marker}|tojson)) |
+                if $path=="direct" then .response_format={type:"json_object"} else . end
+              elif $kind=="system" then
+                .messages[0].content="Return the assigned verification marker." |
+                if $path=="direct" then .messages=[{role:"system",content:("Reply exactly: "+$marker)}]+.messages
+                else .system=("Reply exactly: "+$marker) end
+              elif $kind=="conversation" then
+                .messages=[{role:"user",content:("Remember "+$marker)},{role:"assistant",content:"OK"},
+                  {role:"user",content:"Return only the marker I asked you to remember."}]
+              elif $kind=="long-context" then
+                .messages[0].content=("Remember marker "+$marker+"\\n"+(" example"*8192)+"\\nReturn the marker only.")
+              else .messages[0].content=("Reply exactly: Проверка_"+$marker) end'
+            ;;
+        tools | parallel-tools)
+            jq -c --arg kind "$probe" --arg path "$1" --arg marker "$2" '
                 .messages[0].content = ("Call echo_marker with marker " + $marker) |
                 {type:"object", properties:{marker:{type:"string"}}, required:["marker"]} as $schema |
                 if $path == "direct" then
@@ -977,7 +1007,11 @@ prepare_probe() {
                 else
                     .tools=[{name:"echo_marker",input_schema:$schema}] |
                     .tool_choice={type:"tool",name:"echo_marker"}
-                end'
+                end |
+                if $kind=="parallel-tools" then
+                  .messages[0].content=("In one response call echo_marker twice with markers "+$marker+"A and "+$marker+"B") |
+                  if $path=="direct" then .parallel_tool_calls=true else . end
+                else . end'
             ;;
     esac
 }
@@ -1026,6 +1060,15 @@ PYSSE
 }
 
 check_tool() {
+    if [[ "$probe" == parallel-tools ]]; then
+        if jq -e --arg marker "$2" --arg path "$3" '
+          (if $path=="direct" then [.choices[0].message.tool_calls[].function | {name,input:(.arguments|fromjson)}]
+           else [.content[]|select(.type=="tool_use")|{name,input}] end) |
+          sort_by(.input.marker)==[("A","B") as $suffix | {name:"echo_marker",input:{marker:($marker+$suffix)}}]' "$1" >/dev/null 2>&1; then
+            return "$RC_PASS"
+        fi
+        return "$RC_INCONCLUSIVE"
+    fi
     if jq -e --arg marker "$2" --arg path "$3" '
         if $path == "direct" then
             .choices[0].message.tool_calls |
@@ -1248,10 +1291,15 @@ test_nvidia() {
             printf "  Expected      : %s\n" "$expected"
             print_response_diagnostics "$body"
 
-            if [[ "$probe" == tools ]]; then
+            if [[ "$probe" == tools || "$probe" == parallel-tools ]]; then
                 check_tool "$body" "$expected" direct
                 return $?
             fi
+            if [[ "$probe" == structured ]]; then
+                jq -se --arg marker "$expected" '. == [{marker:$marker}]' <<<"$response_text" >/dev/null 2>&1 && return "$RC_PASS"
+                return "$RC_INCONCLUSIVE"
+            fi
+            if [[ "$probe" == unicode ]]; then expected="Проверка_$expected"; fi
             if [[ "$normalized" == "$expected" ]]; then
                 printf "  Semantic      : ✅ PASS\n"
                 return "$RC_PASS"
@@ -1503,10 +1551,15 @@ probe_fcc_alias() {
             if ! verify_fcc_route "$headers" "$expected_model"; then
                 return "$RC_ERROR"
             fi
-            if [[ "$probe" == tools ]]; then
+            if [[ "$probe" == tools || "$probe" == parallel-tools ]]; then
                 check_tool "$body" "$expected" fcc
                 return $?
             fi
+            if [[ "$probe" == structured ]]; then
+                jq -se --arg marker "$expected" '. == [{marker:$marker}]' <<<"$response_text" >/dev/null 2>&1 && return "$RC_PASS"
+                return "$RC_INCONCLUSIVE"
+            fi
+            if [[ "$probe" == unicode ]]; then expected="Проверка_$expected"; fi
             if [[ "$normalized" == "$expected" ]]; then
                 printf "  Semantic      : ✅ PASS\n"
                 return "$RC_PASS"

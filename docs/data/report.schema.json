@@ -30,7 +30,13 @@
         "all",
         "text",
         "stream",
-        "tools"
+        "tools",
+        "structured",
+        "unicode",
+        "system",
+        "conversation",
+        "parallel-tools",
+        "long-context"
       ]
     },
     "duration_ms": {
@@ -64,7 +70,13 @@
             "enum": [
               "text",
               "stream",
-              "tools"
+              "tools",
+              "structured",
+              "unicode",
+              "system",
+              "conversation",
+              "parallel-tools",
+              "long-context"
             ]
           },
           "status": {

@@ -6,7 +6,7 @@ const el = (tag, text, cls) => {
   return node;
 };
 const allowedStatus = ['PASS','404','RATE-LIMIT','ERROR','INCONCLUSIVE','EOL','TEMPORARY','AUTH'];
-const types = ['text','stream','tools'];
+const types = ['text', 'stream', 'tools', 'structured', 'unicode', 'system', 'conversation', 'parallel-tools', 'long-context'];
 const tierNames = ['FABLE','OPUS','SONNET','HAIKU'];
 const paths = ['direct','fcc'];
 function validate(report) {
