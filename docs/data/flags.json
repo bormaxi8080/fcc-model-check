@@ -183,5 +183,25 @@
     "--profile",
     "Choose a local file profile as the first option",
     "Выбрать профиль файлов первым параметром"
+  ],
+  [
+    "--history-info",
+    "Count runs and bytes",
+    "Размер и число запусков"
+  ],
+  [
+    "--history-rotate",
+    "Archive all runs",
+    "Архивировать всё"
+  ],
+  [
+    "--history-prune",
+    "Retain recent entries, e.g. 90d",
+    "Сохранить последние записи, например 90d"
+  ],
+  [
+    "--rotate-mib",
+    "Rotate at a specified size",
+    "Ротация по размеру в МиБ"
   ]
 ]

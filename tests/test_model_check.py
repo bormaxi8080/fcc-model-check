@@ -312,6 +312,18 @@ class ModelCheckTests(unittest.TestCase):
         self.assert_status(bad,1)
         self.assertIn("Check failed",bad.stderr)
 
+    def test_history_management(self):
+        history = self.root/"checks.jsonl"
+        history.write_text(json.dumps(dict(timestamp="2020-01-01T00:00:00Z",results=[]))+"\n")
+        flags = ("--history",str(history),"--history-prune","90d")
+        before = history.read_bytes()
+        self.assert_status(self.run_check(args=flags+("--dry-run",)),0)
+        self.assertEqual(before,history.read_bytes())
+        result = self.run_check(args=flags)
+        self.assert_status(result,0)
+        self.assertEqual(Path(json.loads(result.stdout)["backup"]).read_bytes(),before)
+        self.assertEqual(history.read_bytes(),b"")
+
     def test_benchmark(self):
         flags = ("--benchmark","--tier","opus","--runs","2","--json")
         plan = self.run_check(args=flags+("--dry-run",))

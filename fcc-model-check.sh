@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.17.0'
+readonly VERSION='1.18.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -56,7 +56,7 @@ FCC_MAX_TIME="${FCC_MAX_TIME:-180}"
 # Optional orchestration. Keep individual probes in the Bash engine below.
 for option in "$@"; do
     case "$option" in
-        --max-latency | --max-ttft | --notify | --alert-after | --benchmark | --runs | --baseline | --check-keys | --explain | --troubleshoot | --lang)
+        --max-latency | --max-ttft | --notify | --alert-after | --history-info | --history-rotate | --history-prune | --rotate-mib | --benchmark | --runs | --baseline | --check-keys | --explain | --troubleshoot | --lang)
             exec "$PYTHON_BIN" - "$BASH" "$0" "$@" <<'PYCONTROL'
 import argparse
 import json
@@ -81,6 +81,11 @@ parser.add_argument("--max-latency",type=int)
 parser.add_argument("--max-ttft",type=int)
 parser.add_argument("--alert-after",type=int)
 parser.add_argument("--notify",choices=["desktop","webhook","discord","telegram"])
+maintenance = parser.add_mutually_exclusive_group()
+maintenance.add_argument("--history-info",action="store_true")
+maintenance.add_argument("--history-rotate",action="store_true")
+maintenance.add_argument("--history-prune")
+maintenance.add_argument("--rotate-mib",type=int)
 args, rest = parser.parse_known_args(argv)
 ru = args.lang == "ru"
 def tr(en, russian):
@@ -180,6 +185,65 @@ if any(x is not None for x in (args.max_latency,args.max_ttft,args.alert_after,a
         if not interval:
             sys.exit(status)
         time.sleep(interval)
+
+if args.history_info or args.history_rotate or args.history_prune is not None or args.rotate_mib is not None:
+    import datetime as dt
+    import fcntl
+    import tempfile
+    import re
+    import stat
+    from pathlib import Path
+    io = Options(allow_abbrev=False)
+    io.add_argument("--history",default=os.getenv("FCC_HISTORY_DEFAULT") or os.path.expanduser("~/.fcc/checks.jsonl"))
+    io.add_argument("--json",action="store_true")
+    io.add_argument("--strict",action="store_true")
+    io.add_argument("--dry-run",action="store_true")
+    settings = io.parse_args(rest)
+    path = Path(settings.history)
+    if args.history_prune is not None and not re.fullmatch("[1-9][0-9]{0,4}d",args.history_prune):
+        parser.error("Use a positive window such as 90d")
+    if args.rotate_mib is not None and args.rotate_mib < 1:
+        parser.error("Expected a positive MiB count")
+    now = dt.datetime.now(dt.timezone.utc)
+    cutoff = now-dt.timedelta(days=int(args.history_prune[:-1])) if args.history_prune else None
+    try:
+        with os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),"rb") as src:
+            fcntl.flock(src,fcntl.LOCK_EX)
+            meta = os.fstat(src.fileno())
+            if not stat.S_ISREG(meta.st_mode) or meta.st_nlink!=1 or not os.path.samestat(meta,path.lstat()):
+                raise ValueError
+            rotate = args.history_rotate or (args.rotate_mib and meta.st_size >= args.rotate_mib*1048576)
+            stats = dict(bytes=meta.st_size,runs=0,selected=0)
+            with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as tmp:
+                try:
+                    for line in src:
+                        record = json.loads(line)
+                        time = dt.datetime.fromisoformat(record["timestamp"].replace("Z","+00:00"))
+                        if not time.tzinfo or not isinstance(record["results"],list):
+                            raise ValueError
+                        stats["runs"]+=1
+                        if rotate or (cutoff and time<cutoff):
+                            stats["selected"]+=1
+                        elif cutoff:
+                            tmp.write(line)
+                    if stats["selected"] and not settings.dry_run:
+                        tmp.flush()
+                        os.fsync(tmp.fileno())
+                        backup = str(path)+"."+now.strftime("%Y%m%dT%H%M%S%fZ")+".bak"
+                        with os.fdopen(os.open(backup,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600),"wb") as dest:
+                            src.seek(0)
+                            import shutil
+                            shutil.copyfileobj(src,dest)
+                            dest.flush()
+                            os.fsync(dest.fileno())
+                        os.replace(tmp.name,path)
+                        stats["backup"]=backup
+                finally:
+                    Path(tmp.name).unlink(missing_ok=True)
+        print(json.dumps(stats))
+    except (ValueError,TypeError,OSError,KeyError,AttributeError):
+        sys.exit("Cannot safely process this history")
+    sys.exit(0)
 
 if args.benchmark:
     import math
@@ -436,6 +500,7 @@ while (($#)); do
             echo "Monitor limits: --max-latency MS --max-ttft MS --notify CHANNEL --alert-after N"
             echo "Extended probe: --capability structured|system|conversation|unicode|parallel-tools|long-context"
             echo "Select files: --profile NAME (first option)"
+            echo "Maintenance: --history-info | --history-rotate | --history-prune 90d | --rotate-mib N [--dry-run]"
             echo "Diagnostics: --explain | --troubleshoot [--lang en|ru]"
             echo "Monitor: --watch SECONDS (repeat live probes until interrupted)"
             echo "Offline: [--stats 24h|7d | --compare] [--history FILE] [--json | --export csv|html|prometheus]"
@@ -1904,6 +1969,8 @@ try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
             sys.exit("ERROR: history requires a regular file")
         fcntl.flock(fd, fcntl.LOCK_EX)
+        if not os.path.samestat(os.fstat(fd),os.lstat(sys.argv[1])):
+            sys.exit("ERROR: history rotated, retry the write")
         out.write(Path(sys.argv[2]).read_bytes())
 except OSError as exc:
     sys.exit(f"ERROR: cannot write history: {exc}")

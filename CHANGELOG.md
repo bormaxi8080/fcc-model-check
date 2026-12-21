@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-21
+
+- Manage JSONL history offline. Preview with --dry-run. Changes save a private full backup beside the original. Schedule --rotate-mib periodically.
+
 ## [1.17.0] - 2026-12-21
 
 - Use --profile NAME first to select ~/.fcc/profiles/NAME/{.env,server.log,checks.jsonl}. Ignore the ambient NVIDIA key. Endpoint and FCC_TOKEN still come from the process.

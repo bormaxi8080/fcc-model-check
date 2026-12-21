@@ -328,3 +328,9 @@ viewport widths before deploying only `docs/` from main to GitHub Pages.
 
 ## 1.17.0 · Use --profile NAME first to select ~/.fcc/profiles/NAME/{.env,server.log,checks.jsonl}. Ignore the ambient NVIDIA key. Endpoint and FCC_TOKEN still come from the process.
 - `--profile` — Choose a local file profile as the first option
+
+## 1.18.0 · Manage JSONL history offline. Preview with --dry-run. Changes save a private full backup beside the original. Schedule --rotate-mib periodically.
+- `--history-info` — Count runs and bytes
+- `--history-rotate` — Archive all runs
+- `--history-prune` — Retain recent entries, e.g. 90d
+- `--rotate-mib` — Rotate at a specified size
