@@ -1,0 +1,21 @@
+:root {
+  --os-graphite: #101719;
+  --os-paper: #F0F5F3;
+  --os-lime: #C1F583;
+  --os-forest: #236543;
+  --os-ink: #142C2A;
+  --os-surface: #172124;
+  --os-caption: #B6C8C8;
+  --os-archive: #82CDFF;
+  --os-workspace: #FFBF82;
+  --os-s1: 4px;
+  --os-s2: 8px;
+  --os-s3: 12px;
+  --os-s4: 16px;
+  --os-s5: 24px;
+  --os-s6: 32px;
+  --os-touch: 44px;
+  --os-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  --os-mono: 'SF Mono', Consolas, 'Liberation Mono', monospace;
+  --os-title-weight: 700;
+}

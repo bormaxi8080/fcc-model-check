@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-21
+
+- Set up the Pages layout with verified OSINTech assets and design tokens.
+
 ## [1.4.0] - 2026-12-21
 
 - Check streamed text or a synthetic tool call on both paths. No tools are executed.

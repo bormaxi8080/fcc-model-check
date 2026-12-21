@@ -1,0 +1,78 @@
+/* Scope reusable styles to a kit root, including nested themes. */
+.os-kit {
+  --os-bg: var(--os-paper);
+  --os-text: var(--os-ink);
+  --os-accent: var(--os-forest);
+  --os-on-accent: white;
+  --os-panel: white;
+  --os-muted: #48625f;
+  --os-border: #9eb3b2;
+  color-scheme: light;
+  color: var(--os-text);
+  background: var(--os-bg);
+  font: 1rem/1.5 var(--os-font);
+  overflow-wrap: anywhere;
+}
+.os-kit[data-theme="dark"] {
+  --os-bg: var(--os-graphite);
+  --os-panel: var(--os-surface);
+  --os-muted: var(--os-caption);
+  --os-text: var(--os-paper);
+  --os-accent: var(--os-lime);
+  --os-on-accent: var(--os-graphite);
+  --os-border: #54716f;
+  color-scheme: dark;
+}
+.os-kit *, .os-kit *::before, .os-kit *::after { box-sizing:border-box; min-inline-size:0 }
+.os-kit :where(h1,h2,h3) { font-weight:var(--os-title-weight); line-height:1.15; text-wrap:balance }
+.os-kit :where(input,select,textarea,button) { font:inherit; max-inline-size:100%; min-block-size:var(--os-touch) }
+.os-kit :where(button,select,summary) { cursor:pointer }
+.os-kit :where(button,summary) { white-space:normal; overflow-wrap:anywhere }
+.os-kit :where(img,canvas,video) { max-inline-size:100%; height:auto }
+.os-kit :where(nav,header,footer,.os-options) { display:flex; flex-wrap:wrap; align-items:center; gap:var(--os-s3) }
+.os-kit :where(nav a,.os-action,summary) { display:inline-flex; align-items:center; min-height:var(--os-touch) }
+.os-kit :focus-visible { outline:3px solid currentColor; outline-offset:3px; box-shadow:0 0 0 3px var(--os-bg) }
+.os-kit :disabled { cursor:not-allowed; opacity:.6 }
+.os-kit :where(button:enabled,a,summary):active { opacity:.78 }
+@media (hover:hover) and (pointer:fine) {
+  .os-kit :where(a,summary,button:enabled):hover { text-decoration:underline; text-underline-offset:.2em }
+}
+.os-cards { display:grid; gap:var(--os-s4); grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)) }
+.os-list { container-type:inline-size }
+.os-row {
+  display:grid; align-items:start; gap:var(--os-s2) var(--os-s4);
+  grid-template-columns:minmax(90px,14%) minmax(0,1fr) minmax(0,22%);
+  grid-template-areas:"cover title status" "cover summary status";
+  padding-block:var(--os-s4); border-block-end:1px solid var(--os-border);
+  color:inherit; text-decoration:none;
+}
+.os-row img { grid-area:cover; width:100%; aspect-ratio:4/3; object-fit:contain; border-radius:var(--os-s2) }
+.os-row strong { grid-area:title; font-size:1.125rem; line-height:1.2 }
+.os-row .os-summary { grid-area:summary; color:var(--os-muted) }
+.os-row small { grid-area:status; font:.8125rem/1.5 var(--os-mono); color:var(--os-accent) }
+.os-kit a.os-row:hover { text-decoration:none }
+@media (hover:hover) and (pointer:fine) {
+  .os-kit a.os-row:hover strong { color:var(--os-accent); text-decoration:underline }
+}
+@container (max-width:740px) {
+  .os-row { grid-template-columns:min(85px,30%) minmax(0,1fr); grid-template-areas:"cover title" "cover summary" "cover status" }
+}
+@container (max-width:355px) {
+  .os-row { grid-template-areas:"cover title" "cover status" "summary summary" }
+}
+
+/* Native WebKit menus can disregard min-height. Keep native semantics and keys. */
+.os-kit select:not([multiple]) {
+  appearance:none;
+  -webkit-appearance:none;
+  min-height:var(--os-touch);
+  padding-inline: .75rem 2.25rem;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
+                   linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-position:calc(100% - 1rem) center,calc(100% - .65rem) center;
+  background-size:.36rem .36rem;
+  background-repeat:no-repeat;
+}
+@media (forced-colors:active) {
+  .os-kit select:not([multiple]) { appearance:auto; background-image:none }
+}

@@ -1,0 +1,33 @@
+body.os-demo { margin:0; padding:0 clamp(1rem,4vw,4rem) }
+.os-demo > :is(header,main,footer) { max-width:72rem; margin:auto }
+.os-demo > :is(header,footer) { padding-block:1rem; justify-content:space-between; border-bottom:1px solid var(--os-border) }
+.os-demo section { margin-block:3rem }
+.os-demo h1 { font-size:clamp(2rem,6vw,4rem); letter-spacing:-.055em; margin:0 0 1.25rem }
+.os-demo h2 { letter-spacing:-.025em; margin:0 0 1rem }
+.os-demo a:not(.os-row) { color:var(--os-accent) }
+.os-demo [hidden] { display:none }
+.os-demo nav { gap:1rem }
+.os-brand { display:flex; gap:.5rem; align-items:center; font-size:1.375rem; letter-spacing:-.04em }
+.os-brand img { width:2rem }
+.os-kit .os-button,.os-kit .os-field {
+  display:inline-flex; align-items:center; justify-content:center; gap:.5rem;
+  padding:.6rem .9rem; border:1px solid var(--os-border); border-radius:.45rem;
+  background-color:var(--os-panel); color:var(--os-text); min-height:var(--os-touch);
+}
+.os-kit .os-button[aria-pressed=true],.os-kit a.os-button.os-primary {
+  background:var(--os-accent); color:var(--os-on-accent); border-color:transparent; text-decoration:none;
+}
+.os-kit .os-field:focus-visible,.os-kit .os-button:focus-visible { outline-color:var(--os-accent) }
+.os-options { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem }
+.os-options .os-search { flex:1 1 19rem }
+.os-card { display:flex; flex-direction:column; align-items:start; gap:1rem; padding:1.25rem; background:var(--os-panel); border:1px solid var(--os-border); border-radius:.75rem }
+.os-card img { width:100%; aspect-ratio:4/3; object-fit:contain; background:var(--os-graphite); border-radius:.4rem }
+.os-card :is(h2,p) { margin:0 }
+.os-card a { margin-top:auto }
+.os-badge { display:inline-block; max-width:100%; padding:.2rem .55rem; font:.8125rem/1.5 var(--os-mono); border-radius:.4rem; border:1px solid var(--os-border) }
+.os-badge[data-status] { color:var(--os-accent) }
+.os-event { padding-inline-start:1.2rem; border-inline-start:3px solid var(--os-accent) }
+.os-event time { font: .875rem var(--os-mono); color:var(--os-muted) }
+.os-notice { padding:1rem; background:var(--os-panel); border-radius:.5rem }
+.os-notice summary { font-weight:700 }
+.os-contact { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; justify-content:space-between }
