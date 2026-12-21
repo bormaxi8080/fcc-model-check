@@ -1,0 +1,126 @@
+[
+  [
+    "VERIFIED",
+    "The correlated FCC event confirms the configured model."
+  ],
+  [
+    "MISMATCH",
+    "Check the fallback route. A different model answered. Exit 1 even when the marker matches."
+  ],
+  [
+    "UNVERIFIED",
+    "Check FCC_LOG, request-id and file permissions. Use --require-route to fail on missing evidence."
+  ],
+  [
+    "PASS",
+    "HTTP 200 and exact final-text marker. Retry policy — No."
+  ],
+  [
+    "INCONCLUSIVE",
+    "Valid response, final text does not match. Retry policy — One larger-budget FCC retry for empty/truncated answers."
+  ],
+  [
+    "AUTH",
+    "HTTP 401 or 403. Retry policy — No."
+  ],
+  [
+    "EOL",
+    "HTTP 410; model retired on the endpoint. Retry policy — No."
+  ],
+  [
+    "404",
+    "Model, alias, or endpoint unavailable. Retry policy — No."
+  ],
+  [
+    "RATE-LIMIT",
+    "HTTP 429. Retry policy — No."
+  ],
+  [
+    "TEMPORARY",
+    "HTTP 500/502/503/504, or FCC 529. Retry policy — Yes."
+  ],
+  [
+    "ERROR",
+    "Other errors, invalid response, or route mismatch. Retry policy — No."
+  ],
+  [
+    "Exit 0",
+    "Default mode — No hard failures; temporary/rate-limit/inconclusive results may remain. Strict mode — All HTTP and semantic probes pass."
+  ],
+  [
+    "Exit 1",
+    "Default mode — Hard failure or invalid configuration/prerequisite. Strict mode — Same; takes precedence over exit 2."
+  ],
+  [
+    "Exit 2",
+    "Default mode — Not used. Strict mode — Temporary failures, rate limits, or inconclusive semantics remain."
+  ],
+  [
+    "FCC_ENV",
+    "dotenv file with models and credentials. Default — $HOME/.fcc/.env."
+  ],
+  [
+    "FCC_URL",
+    "FCC base URL. Default — http://127.0.0.1:8082."
+  ],
+  [
+    "FCC_TOKEN",
+    "FCC proxy bearer token. Default — freecc."
+  ],
+  [
+    "FCC_LOG",
+    "Local FCC JSON log for route verification. Default — $HOME/.fcc/logs/server.log."
+  ],
+  [
+    "PYTHON_BIN",
+    "Interpreter with python-dotenv. Default — python3."
+  ],
+  [
+    "NVIDIA_URL",
+    "Direct endpoint. Default — https://integrate.api.nvidia.com/v1/chat/completions."
+  ],
+  [
+    "NVIDIA_NIM_API_KEY",
+    "Process-level credential override, plain key or JSON array. Default — From FCC_ENV."
+  ],
+  [
+    "STRICT",
+    "Set to 1 for strict status reporting; equivalent to --strict. Default — 0."
+  ],
+  [
+    "RETRY_ATTEMPTS",
+    "Maximum attempts per HTTP probe. Default — 3."
+  ],
+  [
+    "RETRY_DELAY",
+    "Delay between transient retries, in seconds. Default — 2."
+  ],
+  [
+    "DIRECT_MAX_TOKENS",
+    "Direct probe token budget. Default — 64."
+  ],
+  [
+    "FCC_MAX_TOKENS",
+    "Initial FCC token budget. Default — 256."
+  ],
+  [
+    "FCC_RETRY_MAX_TOKENS",
+    "Budget for one empty/truncated-answer retry. Default — 1024."
+  ],
+  [
+    "DIRECT_CONNECT_TIMEOUT",
+    "Direct connect timeout, seconds. Default — 15."
+  ],
+  [
+    "DIRECT_MAX_TIME",
+    "Direct request timeout, seconds. Default — 180."
+  ],
+  [
+    "FCC_CONNECT_TIMEOUT",
+    "FCC connect timeout, seconds. Default — 5."
+  ],
+  [
+    "FCC_MAX_TIME",
+    "FCC request timeout, seconds. Default — 180."
+  ]
+]

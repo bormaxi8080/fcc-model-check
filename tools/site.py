@@ -1,0 +1,27 @@
+"""Generate the static reference from the public CLI documentation."""
+import json
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+data = root / "docs/data"
+readme = (root / "README.md").read_text()
+
+
+def table(header):
+    lines = readme.split("| " + header + " |", 1)[1].split("\n\n", 1)[0].splitlines()
+    for row in lines[2:]:
+        yield [value.strip().replace(chr(96), "") for value in row.strip("|").split("|")]
+
+
+reference = [
+    ["VERIFIED", "The correlated FCC event confirms the configured model."],
+    ["MISMATCH", "Check the fallback route. A different model answered. Exit 1 even when the marker matches."],
+    ["UNVERIFIED", "Check FCC_LOG, request-id and file permissions. Use --require-route to fail on missing evidence."],
+]
+for name, meaning, retry in table("Result"):
+    reference.append([name, f"{meaning}. Retry policy — {retry}."])
+for code, normal, strict in table("Exit"):
+    reference.append([f"Exit {code}", f"Default mode — {normal}. Strict mode — {strict}."])
+for name, default, purpose in table("Variable"):
+    reference.append([name, f"{purpose}. Default — {default}."])
+(data / "reference.json").write_text(json.dumps(reference, indent=2, ensure_ascii=False) + "\n")

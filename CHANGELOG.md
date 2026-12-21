@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.4.4] - 2026-12-21
+
+- Add searchable troubleshooting, exit codes, configuration and copyable commands.
+
 ## [1.4.3] - 2026-12-21
 
 - Demonstrate six synthetic diagnostic scenarios in the interactive terminal.

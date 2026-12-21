@@ -35,3 +35,11 @@ th{color:var(--os-muted);font-weight:400}
 #result p{font:1rem/1.5 var(--os-font);min-height:4.5rem}
 #scenario{width:100%;margin-top:.35rem}
 @media(max-width:28rem){.terminal table{font-size:.8125rem}td,th{padding:.35rem .1rem}}
+#search{display:block;width:100%;margin-top:.5rem}
+details{border-bottom:1px solid var(--os-border);padding:.4rem 0}
+summary{font:600 1rem var(--os-mono);width:100%;justify-content:space-between}
+summary::after{content:"+";color:var(--os-accent)}
+details[open] summary::after{content:"−"}
+#reference{margin-bottom:1.5rem}
+#start button{display:block;margin-left:auto}
+#start pre{margin-top:.5rem}

@@ -20,6 +20,7 @@
     <nav aria-label="Main">
       <a href="#routes">How it works</a>
       <a href="#start">Quick start</a>
+      <a href="#guide">Reference</a>
       <button id="theme" class="os-button" type="button">Light theme</button>
     </nav>
   </header>
@@ -59,7 +60,26 @@
 git clone https://github.com/bormaxi8080/fcc-model-check.git
 cd fcc-model-check
 ./fcc-model-check.sh --strict</code></pre>
+      <details><summary>Configuration example and probe options</summary>
+        <p>Set MODEL_FABLE, MODEL_OPUS, MODEL_SONNET and MODEL_HAIKU in your local FCC file. Replace this example with an available model.</p>
+        <pre><code>MODEL_OPUS=nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b</code></pre>
+        <p>Check one tier, require route evidence or collect monitoring data.</p>
+        <pre><code>./fcc-model-check.sh --tier opus --fcc-only --require-route
+./fcc-model-check.sh --direct-only --stream
+./fcc-model-check.sh --tools --strict
+./fcc-model-check.sh --parallel --json --history "$HOME/.fcc/checks.jsonl"</code></pre>
+      </details>
       <p>The script sends synthetic prompts and leaves your FCC configuration unchanged. Requests may consume provider quota.</p>
+    </section>
+    <section id="guide">
+      <div class="eyebrow">03 / Reference</div>
+      <h2>Troubleshooting</h2>
+      <p>Search by HTTP code, route status or configuration variable. This page only uses synthetic examples. Keep your credentials local.</p>
+      <label for="search">Filter reference</label>
+      <input class="os-field" type="search" id="search" placeholder="Try 429, route or FCC_LOG">
+      <p id="matches" role="status"></p>
+      <div id="reference"></div>
+      <a href="https://github.com/bormaxi8080/fcc-model-check#configuration-and-credentials">Full configuration on GitHub ↗</a>
     </section>
   </main>
   <footer>
