@@ -27,7 +27,7 @@ jobs:
       - run: python -m playwright install --with-deps ${{ matrix.browser }}
       - run: npm install --ignore-scripts --no-audit --no-fund axe-core@4.10.3
       - run: python tools/check_site.py ${{ matrix.browser }}
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: matrix.browser == 'chromium' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: docs
@@ -48,4 +48,4 @@ jobs:
     steps:
       - name: Publish verified site
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
