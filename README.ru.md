@@ -8,6 +8,8 @@
 
 ## Быстрый старт
 
+После установки используйте `--check-config` для проверки настроек и `--dry-run` для расчёта числа запросов без сети. `--doctor` дополнительно проверит TCP-соединение с FCC без обращения к моделям.
+
 Нужны Bash 3.2+, curl 7.55+, jq и Python 3 с python-dotenv. Запустите FCC, укажите модели MODEL_FABLE, MODEL_OPUS, MODEL_SONNET, MODEL_HAIKU и ключ NVIDIA_NIM_API_KEY в ~/.fcc/.env. Прямые запросы расходуют квоту провайдера.
 
 ```bash

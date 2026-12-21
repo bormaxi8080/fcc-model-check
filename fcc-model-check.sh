@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.4.11'
+readonly VERSION='1.5.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -43,8 +43,12 @@ probe=text
 parallel=0
 history_file=""
 require_route=0
+inspection=""
 while (( $# )); do
     case "$1" in
+        --doctor|--check-config|--dry-run)
+            if [[ -n "$inspection" ]]; then echo "Choose one inspection mode" >&2; exit 1; fi
+            inspection="$1" ;;
         --strict) STRICT=1 ;;
         --history)
             shift
@@ -71,6 +75,7 @@ while (( $# )); do
             esac ;;
         --help|-h)
             echo "Usage: $0 [--strict] [--json] [--stream | --tools] [--history FILE] [--parallel] [--require-route] [--tier NAME] [--direct-only | --fcc-only] | --version"
+            echo "Inspection: --doctor (FCC reachability), --check-config or --dry-run (offline)"
             echo "Strict mode: exit 2 for temporary failures or inconclusive semantics."
             exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; exit 1 ;;
@@ -84,6 +89,14 @@ fi
 if (( require_route && !fcc )); then
     echo "ERROR: --require-route needs the FCC path" >&2
     exit 1
+fi
+if [[ -n "$inspection" && -n "$history_file" ]]; then
+    echo "Inspection cannot write probe history" >&2
+    exit 1
+fi
+if [[ "$inspection" == --doctor ]]; then
+    printf 'Bash %s · Python %s · curl %s · jq %s\n' "$BASH_VERSION" "$PYTHON_BIN" \
+        "$(curl -q --version | awk 'NR==1 {print $2}')" "$(jq --version)" >&2
 fi
 # Keep setup diagnostics separate from machine-readable results.
 exec 3>&1
@@ -170,6 +183,62 @@ if (( fcc )) && [[ "$FCC_TOKEN" == *$'\r'* || "$FCC_TOKEN" == *$'\n'* ]]; then
     exit 1
 fi
 export -n config
+
+if [[ -n "$inspection" ]]; then
+    # Configuration is passed through a private descriptor, never command arguments.
+    "$PYTHON_BIN" - "$inspection" "$direct" "$fcc" "$probe" "$json" "$require_route" "$FCC_LOG" "$FCC_URL" "${tiers[@]}" >&3 4<<< "$config" <<'PYINSPECT'
+import json, os, re, socket, sys
+from urllib.parse import urlsplit
+
+mode, direct, fcc, probe, machine, require, log, url, *tiers = sys.argv[1:]
+with os.fdopen(4) as source:
+    config = json.load(source)
+paths = [name for name, enabled in [("direct", direct), ("fcc", fcc)] if int(enabled)]
+errors, warnings, models, seen = [], [], {}, {}
+for tier in tiers:
+    model = config["MODEL_" + tier]
+    if not re.fullmatch(r"(?:nvidia_nim/)?[A-Za-z0-9._-]+(?:/[A-Za-z0-9._:-]+)+", model):
+        errors.append("Missing or invalid MODEL_" + tier)
+        continue
+    models[tier] = model
+    if model in seen:
+        warnings.append(tier + " shares a model with " + seen[model])
+    seen[model] = tier
+if int(fcc):
+    if not os.path.isfile(log) or not os.access(log, os.R_OK):
+        (errors if int(require) else warnings).append("FCC_LOG is missing or unreadable")
+    try:
+        endpoint = urlsplit(url)
+        if endpoint.scheme not in ("http", "https") or not endpoint.hostname:
+            raise ValueError
+        port = endpoint.port or (443 if endpoint.scheme == "https" else 80)
+        if mode == "--doctor":
+            with socket.create_connection((endpoint.hostname, port), timeout=3):
+                pass
+    except (ValueError, OSError):
+        errors.append("Invalid or unreachable FCC endpoint")
+report = dict(mode=mode[2:], paths=paths, models=models, probe=probe, errors=errors,
+              warnings=warnings, initial_requests=len(models)*len(paths),
+              direct_key_checked=bool(int(direct)), ok=not errors)
+if int(machine):
+    print(json.dumps(report))
+else:
+    print("Configuration and dependencies:", "OK" if not errors else "FAILED")
+    if int(direct):
+        print("NVIDIA key configured (not authenticated)")
+    if int(fcc) and mode == "--doctor" and not errors:
+        print("FCC TCP endpoint reachable")
+    for tier, model in models.items():
+        print(tier, model, " / ".join(paths), probe)
+    print("Planned requests before retries:", report["initial_requests"])
+    for message in warnings:
+        print("Warning:", message)
+    for message in errors:
+        print("Error:", message)
+sys.exit(int(bool(errors)))
+PYINSPECT
+    exit $?
+fi
 
 tmp_dir="$(mktemp -d)" || exit 1
 trap 'rm -rf "$tmp_dir"' EXIT

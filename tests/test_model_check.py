@@ -336,6 +336,19 @@ class ModelCheckTests(unittest.TestCase):
             self.assert_status(result, status)
             self.assertEqual(json.loads(result.stdout)["probe"], flag[2:])
 
+    def test_inspection(self):
+        for mode in ("--dry-run", "--doctor", "--check-config"):
+            result = self.run_check(args=(mode, "--json", "--tier", "opus"))
+            self.assert_status(result, 0)
+            self.assertEqual(json.loads(result.stdout)["initial_requests"], 2)
+            self.assertNotIn("nvapi", result.stdout + result.stderr)
+        self.assertFalse(self.server.state["requests"])
+        self.write_config("")
+        self.assert_status(self.run_check(args=("--doctor", "--fcc-only")), 0)
+        self.assert_status(self.run_check(args=("--check-config",)), 1)
+        self.env_file.write_text("MODEL_OPUS=invalid\n")
+        self.assert_status(self.run_check(args=("--dry-run", "--fcc-only")), 1)
+
     def test_help_does_not_require_a_config_file(self):
         result = subprocess.run(
             [os.environ.get("TEST_BASH", "bash"), str(SCRIPT), "--help"],

@@ -100,6 +100,10 @@ or empty key arrays fail before any API requests. Keys are not printed.
 Retry counts and token budgets must be positive integers. Timeouts and delay
 accept non-negative numbers in seconds (curl's zero timeout disables that limit).
 
+## Preflight
+
+Use `--check-config` to validate selected model mappings and identify shared models. Use `--dry-run` to preview paths and initial request count. Both are offline. `--doctor` also tests TCP reachability of FCC with a three-second connection timeout unless using `--direct-only`. No inspection calls a model or authenticates a key. An unreadable log is a warning unless route proof is required. Use `--json` for the separate inspection object. History is reserved for probe runs.
+
 ## What is verified
 
 The direct probe strips the `nvidia_nim/` prefix and sends an OpenAI-compatible
