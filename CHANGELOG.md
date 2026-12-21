@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-21
+
+- Add optional tier concurrency, HTTP timings and mandatory FCC route verification.
+
 ## [1.1.0] - 2026-12-21
 
 - Select a tier or a single probe path. FCC-only checks no longer need a direct key.

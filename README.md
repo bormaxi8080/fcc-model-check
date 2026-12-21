@@ -220,3 +220,10 @@ key. A completed `--json` run writes one object with `version`, `exit_code`
 and ordered `results`. Each item identifies the tier, model, path, status,
 route verdict and actual route when available. Setup errors go to stderr
 and exit 1 without a report. See the [changelog](CHANGELOG.md).
+
+Use `--parallel` to check up to four tiers concurrently. The direct and FCC
+checks inside each tier remain sequential. Output stays in tier order.
+Each HTTP attempt prints curl's transfer time. JSON `latency_ms` describes
+the last attempt, excluding earlier retries, pauses and log lookup.
+`--require-route` turns missing route evidence on a successful FCC response
+into exit 1 and is incompatible with `--direct-only`.

@@ -32,7 +32,7 @@ class Handler(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         direct = self.path == "/v1/chat/completions"
         state["requests"].append((direct, dict(self.headers), payload))
-        request_id = f"req_test_{len(state['requests'])}"
+        request_id = f"req_test_{id(payload)}"
         mode = state["mode"]
         status = 200
         prompt = payload["messages"][0]["content"]
@@ -285,6 +285,21 @@ class ModelCheckTests(unittest.TestCase):
         for args in [("--tier",), ("--tier", "all"), ("--direct-only", "--fcc-only")]:
             self.assert_status(self.run_check(args=args), 1)
         self.assertFalse(self.server.state["requests"])
+
+    def test_parallel_order_latency_and_route(self):
+        result = self.run_check(args=("--parallel", "--json", "--require-route"))
+        self.assert_status(result, 0)
+        rows = json.loads(result.stdout)["results"]
+        self.assertEqual([(r["tier"], r["path"]) for r in rows],
+                         [(tier, path) for tier in TIERS for path in ("direct", "fcc")])
+        self.assertTrue(all(r["latency_ms"] >= 0 for r in rows))
+        self.assertTrue(all(r["route"] == "VERIFIED" for r in rows[1::2]))
+
+    def test_route_required(self):
+        result = self.run_check("no_log", args=("--json", "--tier", "opus", "--require-route"))
+        self.assert_status(result, 1)
+        row = json.loads(result.stdout)["results"][-1]
+        self.assertEqual((row["route"], row["status"]), ("UNVERIFIED", "ERROR"))
 
     def test_help_does_not_require_a_config_file(self):
         result = subprocess.run(

@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.1.0'
+readonly VERSION='1.2.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -39,9 +39,13 @@ tiers=(FABLE OPUS SONNET HAIKU)
 direct=1
 fcc=1
 json=0
+parallel=0
+require_route=0
 while (( $# )); do
     case "$1" in
         --strict) STRICT=1 ;;
+        --parallel) parallel=1 ;;
+        --require-route) require_route=1 ;;
         --json) json=1 ;;
         --direct-only) fcc=0 ;;
         --fcc-only) direct=0 ;;
@@ -54,7 +58,7 @@ while (( $# )); do
                 *) echo "ERROR: expected FABLE, OPUS, SONNET or HAIKU" >&2; exit 1 ;;
             esac ;;
         --help|-h)
-            echo "Usage: $0 [--strict] [--json] [--tier NAME] [--direct-only | --fcc-only] | --version"
+            echo "Usage: $0 [--strict] [--json] [--parallel] [--require-route] [--tier NAME] [--direct-only | --fcc-only] | --version"
             echo "Strict mode: exit 2 for temporary failures or inconclusive semantics."
             exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; exit 1 ;;
@@ -63,6 +67,10 @@ while (( $# )); do
 done
 if (( !direct && !fcc )); then
     echo "ERROR: choose one probe mode" >&2
+    exit 1
+fi
+if (( require_route && !fcc )); then
+    echo "ERROR: --require-route needs the FCC path" >&2
     exit 1
 fi
 # Keep setup diagnostics separate from machine-readable results.
@@ -346,6 +354,7 @@ PYROUTE
     if [[ -z "$actual" ]]; then
         route=UNVERIFIED
         echo "  Route         : UNVERIFIED (no matching FCC log event)"
+        if (( require_route )); then return 1; fi
     elif [[ "$actual" == "$expected" ]]; then
         route=VERIFIED
         printf "  Actual route  : %s — VERIFIED\n" "$actual"
@@ -403,7 +412,7 @@ test_nvidia() {
                 --connect-timeout "$DIRECT_CONNECT_TIMEOUT" \
                 --max-time "$DIRECT_MAX_TIME" \
                 -o "$body" \
-                -w "%{http_code}" \
+                -w "%{http_code} %{time_total}" \
                 "$NVIDIA_URL" \
                 -H @- <<< "Authorization: Bearer $NVIDIA_NIM_API_KEY" \
                 -H "Content-Type: application/json" \
@@ -411,6 +420,9 @@ test_nvidia() {
         )"
 
         curl_exit=$?
+        latency="${http_code#* }"
+        http_code="${http_code%% *}"
+        printf '  HTTP time     : %s s\n' "$latency"
 
         if [[ "$curl_exit" -ne 0 ]]; then
             if curl_is_temporary "$curl_exit"; then
@@ -591,6 +603,8 @@ probe_fcc_alias() {
     local alias="$2"
     local expected_model="$3"
     local max_tokens="$4"
+    route=""
+    actual_route=""
     local headers="$tmp_dir/fcc-${tier}.headers"
 
     local body="$tmp_dir/fcc-${tier}.json"
@@ -628,7 +642,7 @@ probe_fcc_alias() {
                 --max-time "$FCC_MAX_TIME" \
                 -o "$body" \
                 -D "$headers" \
-                -w "%{http_code}" \
+                -w "%{http_code} %{time_total}" \
                 "$FCC_URL/v1/messages" \
                 -H @- <<< "Authorization: Bearer $FCC_TOKEN" \
                 -H "Content-Type: application/json" \
@@ -637,6 +651,9 @@ probe_fcc_alias() {
         )"
 
         curl_exit=$?
+        latency="${http_code#* }"
+        http_code="${http_code%% *}"
+        printf '  HTTP time     : %s s\n' "$latency"
 
         if [[ "$curl_exit" -ne 0 ]]; then
             if curl_is_temporary "$curl_exit"; then
@@ -909,8 +926,9 @@ count_alias_result() {
 statuses=(PASS 404 RATE-LIMIT ERROR INCONCLUSIVE EOL TEMPORARY AUTH)
 record_probe() {
     jq -nc --arg tier "$tier" --arg model "$model" --arg path "$1" \
-        --argjson code "$2" --arg status "${statuses[$2]}" --arg route "$route" --arg actual "$actual_route" \
+        --arg seconds "$latency" --argjson code "$2" --arg status "${statuses[$2]}" --arg route "$route" --arg actual "$actual_route" \
         '{code:$code,tier:$tier,model:$model,path:$path,status:$status,
+          latency_ms:(try ($seconds | tonumber * 1000 | round) catch null),
           route:($route | select(length>0) // null),actual_route:($actual | select(length>0) // null)}' \
         >> "$tmp_dir/$tier.results" || exit 1
 }
@@ -933,7 +951,7 @@ echo
 # -----------------------------------------------------------------------------
 
 run_tier() {
-    local tier="$1" route="" actual_route=""
+    local tier="$1" route="" actual_route="" latency=""
     case "$tier" in
         FABLE)
             model="$(get_env MODEL_FABLE)"
@@ -979,11 +997,25 @@ run_tier() {
     fi
 }
 
-for tier in "${tiers[@]}"; do
-    run_tier "$tier"
-done
+if (( parallel )); then
+    pids=()
+    for tier in "${tiers[@]}"; do
+        run_tier "$tier" > "$tmp_dir/$tier.output" &
+        pids+=("$!")
+    done
+    failed=0
+    for pid in "${pids[@]}"; do
+        wait "$pid" || failed=1
+    done
+    (( failed == 0 )) || exit 1
+else
+    for tier in "${tiers[@]}"; do
+        run_tier "$tier"
+    done
+fi
 
 for tier in "${tiers[@]}"; do
+    if (( parallel )); then cat "$tmp_dir/$tier.output"; fi
     cat "$tmp_dir/$tier.results" >> "$tmp_dir/all" || exit 1
     while read -r path result; do
         if [[ "$path" == direct ]]; then
