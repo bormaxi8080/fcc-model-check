@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="assets/css/components.css">
   <link rel="stylesheet" href="assets/css/site.css">
   <script defer src="assets/js/site.js"></script>
+  <script defer src="assets/js/demo.js"></script>
 </head>
 <body class="os-kit" data-theme="dark">
   <header>
@@ -36,7 +37,9 @@
       <div id="terminal" class="terminal">
         <div class="bar">~/fcc-model-check <span>EXAMPLE</span></div>
         <code><b>$</b> ./fcc-model-check.sh --strict</code>
-        <div id="result">Check direct responses, aliases and observed routes.</div>
+        <div id="result" aria-live="polite">Loading synthetic examples…</div>
+        <label for="scenario">Scenario</label>
+        <select class="os-field" id="scenario" disabled></select>
       </div>
     </section>
     <section id="routes">
