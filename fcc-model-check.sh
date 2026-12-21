@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.14.0'
+readonly VERSION='1.15.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -38,7 +38,7 @@ FCC_MAX_TIME="${FCC_MAX_TIME:-180}"
 # Optional orchestration. Keep individual probes in the Bash engine below.
 for option in "$@"; do
     case "$option" in
-        --benchmark | --runs | --baseline | --check-keys | --explain | --troubleshoot | --lang)
+        --max-latency | --max-ttft | --notify | --alert-after | --benchmark | --runs | --baseline | --check-keys | --explain | --troubleshoot | --lang)
             exec "$PYTHON_BIN" - "$BASH" "$0" "$@" <<'PYCONTROL'
 import argparse
 import json
@@ -47,7 +47,11 @@ import subprocess
 import sys
 
 bash, script, *argv = sys.argv[1:]
-parser = argparse.ArgumentParser(prog="fcc-model-check", allow_abbrev=False, add_help=False)
+class Options(argparse.ArgumentParser):
+    def error(self,message):
+        self.exit(1,"ERROR: "+message+"\n")
+
+parser = Options(prog="fcc-model-check", allow_abbrev=False, add_help=False)
 parser.add_argument("--lang", choices=["en","ru"], default="en")
 parser.add_argument("--explain", action="store_true")
 parser.add_argument("--troubleshoot", action="store_true")
@@ -55,6 +59,10 @@ parser.add_argument("--check-keys", action="store_true")
 parser.add_argument("--benchmark",action="store_true")
 parser.add_argument("--runs",type=int)
 parser.add_argument("--baseline")
+parser.add_argument("--max-latency",type=int)
+parser.add_argument("--max-ttft",type=int)
+parser.add_argument("--alert-after",type=int)
+parser.add_argument("--notify",choices=["desktop","webhook","discord","telegram"])
 args, rest = parser.parse_known_args(argv)
 ru = args.lang == "ru"
 def tr(en, russian):
@@ -79,6 +87,82 @@ advice = {
 }
 
 machine = "--json" in rest
+if any(x is not None for x in (args.max_latency,args.max_ttft,args.alert_after,args.notify)):
+    import time
+    import urllib.request
+    import urllib.parse
+    import re
+    if any(x is not None and x<1 for x in (args.max_latency,args.max_ttft,args.alert_after)):
+        parser.error("Thresholds must be positive")
+    if args.benchmark or args.check_keys or any(x in rest for x in ("--stats","--compare","--export","--doctor","--list-models","--dry-run","--check-config")):
+        parser.error("Use live probe flags with thresholds")
+    if args.max_ttft and not any(x in rest for x in ("--all-probes","--stream")):
+        parser.error("TTFT needs streaming")
+    timer = Options(add_help=False,allow_abbrev=False)
+    timer.add_argument("--watch",type=int)
+    settings, flags = timer.parse_known_args(rest)
+    interval = settings.watch
+    if interval is not None and not 1<=interval<=86400:
+        parser.error("Choose 1–86400 seconds")
+    channel = args.notify
+    url = os.getenv("FCC_WEBHOOK_URL","")
+    chat = os.getenv("FCC_TELEGRAM_CHAT","")
+    if channel=="telegram":
+        token = os.getenv("FCC_TELEGRAM_TOKEN","")
+        if not chat or not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+",token):
+            sys.exit("Configure FCC_TELEGRAM_TOKEN and FCC_TELEGRAM_CHAT")
+        url = "https://api.telegram.org/bot"+token+"/sendMessage"
+    if channel in ("discord","webhook") and not url.startswith("https://"):
+        sys.exit("Set HTTPS FCC_WEBHOOK_URL")
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,*unused):
+            return None
+
+    def notify(text):
+        if channel=="desktop":
+            command = (["osascript","-e",'display notification "'+text+'" with title "FCC Model Check"']
+                       if sys.platform=="darwin" else ["notify-send","FCC Model Check",text])
+            subprocess.run(command,check=True,timeout=10)
+        elif channel:
+            data = {"content":text} if channel=="discord" else {"text":text}
+            if channel=="telegram":
+                data["chat_id"]=chat
+            request = urllib.request.Request(url,data=json.dumps(data).encode(),headers={"Content-Type":"application/json"})
+            with urllib.request.build_opener(NoRedirect).open(request,timeout=10):
+                pass
+        print(text,file=sys.stderr)
+
+    consecutive = 0
+    active = False
+    while True:
+        result = run([*flags,"--json","--strict"])
+        if not result.stdout:
+            sys.exit("Monitor configuration failed")
+        report = json.loads(result.stdout)
+        exceeded = []
+        for row in report["results"]:
+            for metric,limit in (("latency_ms",args.max_latency),("ttft_ms",args.max_ttft)):
+                if limit and (metric!="ttft_ms" or row["probe"]=="stream") and (row[metric] is None or row[metric]>limit):
+                    exceeded.append([row["tier"],row["path"],row["probe"],metric])
+        status = result.returncode or (2 if exceeded else 0)
+        consecutive = consecutive+1 if status else 0
+        report.update(exit_code=status,threshold_failures=exceeded)
+        print(json.dumps(report) if machine else f"Exit {status} · {exceeded}",flush=True)
+        try:
+            if not active and consecutive >= (args.alert_after or 1):
+                notify("FCC Model Check failed")
+                active = True
+            elif active and not status:
+                notify("FCC Model Check recovered")
+                active = False
+        except (OSError,ValueError,subprocess.SubprocessError):
+            print("Notification delivery failed",file=sys.stderr)
+            if not interval:
+                sys.exit(1)
+        if not interval:
+            sys.exit(status)
+        time.sleep(interval)
+
 if args.benchmark:
     import math
     import statistics
@@ -145,7 +229,7 @@ if args.runs is not None or args.baseline:
     parser.error("Use --benchmark")
 if args.check_keys:
     # One selected tier, one attempt per configured credential. Stop on quota.
-    keys_parser = argparse.ArgumentParser(allow_abbrev=False)
+    keys_parser = Options(allow_abbrev=False)
     keys_parser.add_argument("--tier",default="haiku",type=str.lower,choices=["opus","sonnet","fable","haiku"])
     for flag in ["--strict","--json","--direct-only"]:
         keys_parser.add_argument(flag,action="store_true")
@@ -318,6 +402,7 @@ while (($#)); do
             echo "Usage: $0 [--strict] [--json] [--stream | --tools | --all-probes] [--history FILE] [--parallel] [--require-route] [--tier NAME[,NAME...]] [--direct-only | --fcc-only] | --version"
             echo "Direct credentials: --key-index N | --check-keys [--tier NAME]"
             echo "Benchmark: --benchmark [--runs N] [--baseline FILE] [--dry-run]"
+            echo "Monitor limits: --max-latency MS --max-ttft MS --notify CHANNEL --alert-after N"
             echo "Diagnostics: --explain | --troubleshoot [--lang en|ru]"
             echo "Monitor: --watch SECONDS (repeat live probes until interrupted)"
             echo "Offline: [--stats 24h|7d | --compare] [--history FILE] [--json | --export csv|html|prometheus]"

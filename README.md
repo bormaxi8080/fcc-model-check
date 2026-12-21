@@ -316,3 +316,9 @@ viewport widths before deploying only `docs/` from main to GitHub Pages.
 - `--benchmark` — Repeat probes. Preview initial requests with --dry-run
 - `--runs` — Run 1–50 times, default 3
 - `--baseline` — Compare P95 to saved benchmark JSON
+
+## 1.15.0 · Monitor strict runs with thresholds. Set FCC_WEBHOOK_URL for HTTPS or FCC_TELEGRAM_TOKEN and FCC_TELEGRAM_CHAT. Send only incident and recovery text when explicitly enabled. History retains original probes.
+- `--max-latency` — Last attempt limit in ms
+- `--max-ttft` — First text limit in ms for streaming
+- `--alert-after` — Consecutive failures before notification with --watch
+- `--notify` — desktop, webhook, discord or telegram

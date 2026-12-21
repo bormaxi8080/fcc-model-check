@@ -63,3 +63,9 @@ python3 -m pip install python-dotenv
 - `--benchmark` — Повторить проверки. Оценить число запросов через --dry-run
 - `--runs` — От 1 до 50 повторов, по умолчанию 3
 - `--baseline` — Сравнить P95 с JSON прошлого замера
+
+## 1.15.0 · Строгий мониторинг с порогами. Для HTTPS задайте FCC_WEBHOOK_URL, для Telegram задайте FCC_TELEGRAM_TOKEN и FCC_TELEGRAM_CHAT. Отправка только по запросу, история сохраняет исходные результаты.
+- `--max-latency` — Лимит последней попытки в мс
+- `--max-ttft` — Лимит до первого текста потока в мс
+- `--alert-after` — Число ошибок подряд для уведомления с --watch
+- `--notify` — desktop, webhook, discord или telegram

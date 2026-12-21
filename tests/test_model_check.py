@@ -287,6 +287,15 @@ class ModelCheckTests(unittest.TestCase):
         self.assert_status(result, 1)
         self.assertEqual(self.server.state["requests"], [])
 
+    def test_threshold_monitor(self):
+        result = self.run_check(args=("--max-latency","999999","--json","--tier","opus"))
+        self.assert_status(result,0)
+        self.assertEqual(json.loads(result.stdout)["threshold_failures"],[])
+        self.assert_status(self.run_check(args=("--max-ttft","100")),1)
+        bad = self.run_check("mismatch",args=("--max-latency","999999","--tier","opus"))
+        self.assert_status(bad,1)
+        self.assertIn("Check failed",bad.stderr)
+
     def test_benchmark(self):
         flags = ("--benchmark","--tier","opus","--runs","2","--json")
         plan = self.run_check(args=flags+("--dry-run",))

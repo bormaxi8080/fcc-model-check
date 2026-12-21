@@ -153,5 +153,25 @@
     "--baseline",
     "Compare P95 to saved benchmark JSON",
     "Сравнить P95 с JSON прошлого замера"
+  ],
+  [
+    "--max-latency",
+    "Last attempt limit in ms",
+    "Лимит последней попытки в мс"
+  ],
+  [
+    "--max-ttft",
+    "First text limit in ms for streaming",
+    "Лимит до первого текста потока в мс"
+  ],
+  [
+    "--alert-after",
+    "Consecutive failures before notification with --watch",
+    "Число ошибок подряд для уведомления с --watch"
+  ],
+  [
+    "--notify",
+    "desktop, webhook, discord or telegram",
+    "desktop, webhook, discord или telegram"
   ]
 ]
