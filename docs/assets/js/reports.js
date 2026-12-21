@@ -122,6 +122,7 @@ if (dashboard) {
 }
 const percentile = (rows,key,p) => {
   const values = rows.map(r=>r[key]).filter(Number.isFinite).sort((a,b)=>a-b);
+  if (p===.5 && values.length && values.length%2===0) return (values[values.length/2-1]+values[values.length/2])/2;
   return values[Math.ceil(values.length*p)-1] ?? null;
 };
 function measure(rows) {
@@ -161,6 +162,7 @@ function timeline(reports) {
     const bar = el('div',undefined,'bar-value');
     bar.style.gridRow = '1';
     bar.style.gridColumn = String(sample.slot+1);
+    bar.dataset.slot = sample.slot;
     bar.style.height = Math.max(2,100*sample.mean/maximum)+'%';
     bar.title = sample.time+' UTC · '+sample.mean+' '+label;
     chart.append(bar);
@@ -181,7 +183,7 @@ function timeline(reports) {
 let historyRuns = [];
 function refreshHistory() {
   const hours = Number($('period').value);
-  const cutoff = Math.max(hours ? Date.now()-hours*3600000 : -Infinity, Date.parse($('from').value)||-Infinity);
+  const cutoff = Math.max(hours ? Date.now()-hours*3600000 : -Infinity, $('from').value ? Date.parse($('from').value) : -Infinity);
   const end = $('through').value ? Date.parse($('through').value)+86400000 : Infinity;
   const matches = (id,v) => !$(id).value || $(id).value===v;
   const reports = historyRuns.filter(r => Date.parse(r.timestamp)>=cutoff && Date.parse(r.timestamp)<end)
@@ -394,7 +396,7 @@ async function saveChart(format) {
   label(35,'FCC Model Check · '+$('measure').selectedOptions[0].text);
   for(const bar of document.querySelectorAll('#report .bar-value')) {
     const height=parseFloat(bar.style.height)*2.7;
-    add('rect',{x:28+(Number(bar.style.gridColumn)-1)*39,y:330-height,width:32,height,fill:'#C1F583'});
+    add('rect',{x:28+Number(bar.dataset.slot)*39,y:330-height,width:32,height,fill:'#C1F583'});
   }
   label(372,Array.from(document.querySelectorAll('#report .scale span'),s=>s.textContent).join('     ·     '));
   const blob = new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'});

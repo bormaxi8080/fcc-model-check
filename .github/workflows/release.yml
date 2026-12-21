@@ -19,7 +19,7 @@ jobs:
           test "v$(bash fcc-model-check.sh --version | cut -d' ' -f2)" = "$GITHUB_REF_NAME"
           python tools/check_publication.py
           python tools/site.py
-          git diff --exit-code docs/data
+          git diff --exit-code docs Formula
           jq -er '.[0].notes' docs/data/releases.json > "$RUNNER_TEMP/notes.md"
           sha256sum fcc-model-check.sh > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "FCC Model Check $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" fcc-model-check.sh SHA256SUMS
@@ -28,3 +28,24 @@ jobs:
           cd "$RUNNER_TEMP/download"
           sha256sum -c SHA256SUMS
           test "v$(bash fcc-model-check.sh --version | cut -d' ' -f2)" = "$GITHUB_REF_NAME"
+  image:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build and verify versioned image
+        run: |
+          image="ghcr.io/bormaxi8080/fcc-model-check:$GITHUB_REF_NAME"
+          docker build -t "$image" .
+          test "v$(docker run --rm "$image" --version | cut -d' ' -f2)" = "$GITHUB_REF_NAME"
+      - name: Publish image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "ghcr.io/bormaxi8080/fcc-model-check:$GITHUB_REF_NAME"

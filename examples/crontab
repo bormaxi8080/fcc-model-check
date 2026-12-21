@@ -1,0 +1,2 @@
+*/15 * * * * "$HOME/.local/bin/fcc-model-check" --strict --tier opus --history "$HOME/.fcc/checks.jsonl"
+5 1 * * * "$HOME/.local/bin/fcc-model-check" --rotate-mib 8

@@ -208,5 +208,15 @@
     "--interactive",
     "Open the terminal menu",
     "Открыть терминальное меню"
+  ],
+  [
+    "--check-update",
+    "Query the latest GitHub release",
+    "Узнать версию последнего релиза"
+  ],
+  [
+    "--support-bundle",
+    "Preview a 30-day aggregate summary before sharing",
+    "Предпросмотр обезличенной сводки за 30 дней"
   ]
 ]

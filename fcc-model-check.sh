@@ -2,7 +2,14 @@
 
 set -u
 
-readonly VERSION='1.23.0'
+readonly VERSION='1.24.0'
+
+if [[ "$#" -eq 1 && "$1" == "--check-update" ]]; then
+    latest=$(curl -q -fsS --max-time 12 https://api.github.com/repos/bormaxi8080/fcc-model-check/releases/latest | jq -er '.tag_name | select(type=="string")') || exit 1
+    [[ "$latest" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]] || exit 1
+    printf 'Installed v%s · latest %s\n' "$VERSION" "$latest"
+    exit 0
+fi
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -56,7 +63,7 @@ FCC_MAX_TIME="${FCC_MAX_TIME:-180}"
 # Optional orchestration. Keep individual probes in the Bash engine below.
 for option in "$@"; do
     case "$option" in
-        --max-latency | --max-ttft | --notify | --alert-after | --history-info | --history-rotate | --history-prune | --rotate-mib | --interactive | --benchmark | --runs | --baseline | --check-keys | --explain | --troubleshoot | --lang)
+        --max-latency | --max-ttft | --notify | --alert-after | --history-info | --history-rotate | --history-prune | --rotate-mib | --interactive | --support-bundle | --benchmark | --runs | --baseline | --check-keys | --explain | --troubleshoot | --lang)
             exec "$PYTHON_BIN" - "$BASH" "$0" "$@" <<'PYCONTROL'
 import argparse
 import json
@@ -87,6 +94,7 @@ maintenance.add_argument("--history-rotate",action="store_true")
 maintenance.add_argument("--history-prune")
 maintenance.add_argument("--rotate-mib",type=int)
 parser.add_argument("--interactive",action="store_true")
+parser.add_argument("--support-bundle",action="store_true")
 args, rest = parser.parse_known_args(argv)
 ru = args.lang == "ru"
 def tr(en, russian):
@@ -111,14 +119,20 @@ advice = {
 }
 
 machine = "--json" in rest
-if any(x is not None for x in (args.max_latency,args.max_ttft,args.alert_after,args.notify)):
+monitor = any(x is not None for x in (args.max_latency,args.max_ttft,args.alert_after,args.notify))
+maintain = args.history_info or args.history_rotate or args.history_prune is not None or args.rotate_mib is not None
+if sum(map(bool,(monitor,maintain,args.support_bundle,args.interactive,args.benchmark,
+                 args.check_keys,args.explain or args.troubleshoot))) > 1:
+    parser.error("Select one operation")
+if not args.benchmark and (args.runs is not None or args.baseline is not None):
+    parser.error("Use --benchmark")
+if monitor:
     import time
     import urllib.request
-    import urllib.parse
     import re
     if any(x is not None and x<1 for x in (args.max_latency,args.max_ttft,args.alert_after)):
         parser.error("Thresholds must be positive")
-    if args.benchmark or args.check_keys or any(x in rest for x in ("--stats","--compare","--export","--doctor","--list-models","--dry-run","--check-config")):
+    if any(x in rest for x in ("--stats","--compare","--export","--doctor","--list-models","--dry-run","--check-config")):
         parser.error("Use live probe flags with thresholds")
     if args.max_ttft and not any(x in rest for x in ("--all-probes","--stream")):
         parser.error("TTFT needs streaming")
@@ -187,7 +201,7 @@ if any(x is not None for x in (args.max_latency,args.max_ttft,args.alert_after,a
             sys.exit(status)
         time.sleep(interval)
 
-if args.history_info or args.history_rotate or args.history_prune is not None or args.rotate_mib is not None:
+if maintain:
     import datetime as dt
     import fcntl
     import tempfile
@@ -247,7 +261,7 @@ if args.history_info or args.history_rotate or args.history_prune is not None or
     sys.exit(0)
 
 if args.interactive:
-    if rest or args.benchmark or args.check_keys:
+    if rest:
         parser.error("Use --interactive on its own")
     from pathlib import Path
     default = os.getenv("FCC_HISTORY_DEFAULT") or os.path.expanduser("~/.fcc/checks.jsonl")
@@ -298,12 +312,30 @@ if args.interactive:
     except (OSError,EOFError,KeyboardInterrupt):
         sys.exit(tr("Check terminal or output path","Проверьте терминал и путь файла"))
 
+if args.support_bundle:
+    import collections
+    import platform
+    flags = Options(allow_abbrev=False)
+    flags.add_argument("--history")
+    flags.add_argument("--strict",action="store_true")
+    file = flags.parse_args(rest).history
+    result = run(["--stats","30d","--json"]+(["--history",file] if file else []))
+    if result.returncode:
+        sys.exit("No readable history in the last 30 days")
+    totals = collections.Counter()
+    for row in json.loads(result.stdout)["results"]:
+        for name in ("samples","auth","rate_limits","mismatches"):
+            totals[name]+=row[name]
+    print(json.dumps(dict(os=platform.system(),version=run(["--version"]).stdout.strip(),
+                     python=platform.python_version(),days=30,counts=totals),indent=2))
+    sys.exit(0)
+
 if args.benchmark:
     import math
     import statistics
     import collections
     count = args.runs if args.runs is not None else 3
-    if not 1 <= count <= 50 or args.check_keys or any(x in rest for x in
+    if not 1 <= count <= 50 or any(x in rest for x in
             ("--stats","--compare","--watch","--list-models","--doctor","--check-config","--export","--history")):
         parser.error("Benchmark needs 1–50 runs and live probe options")
     flags = [x for x in rest if x not in ("--dry-run","--json")] + ["--json"]
@@ -360,8 +392,6 @@ if args.benchmark:
         for item in output:
             print(" ".join(f"{k}={v}" for k,v in item.items()))
     sys.exit(1 if 1 in codes else max(codes))
-if args.runs is not None or args.baseline:
-    parser.error("Use --benchmark")
 if args.check_keys:
     # One selected tier, one attempt per configured credential. Stop on quota.
     keys_parser = Options(allow_abbrev=False)
@@ -555,6 +585,8 @@ while (($#)); do
             echo "Select files: --profile NAME (first option)"
             echo "Maintenance: --history-info | --history-rotate | --history-prune 90d | --rotate-mib N [--dry-run]"
             echo "Terminal menu: --interactive [--lang ru]"
+            echo "Maintenance: --check-update | --support-bundle [--history FILE]"
+            echo "Review before sharing. No upload."
             echo "Diagnostics: --explain | --troubleshoot [--lang en|ru]"
             echo "Monitor: --watch SECONDS (repeat live probes until interrupted)"
             echo "Offline: [--stats 24h|7d | --compare] [--history FILE] [--json | --export csv|html|prometheus]"

@@ -75,7 +75,7 @@ or:
 NVIDIA_NIM_API_KEY="[\"nvapi-placeholder-1\",\"nvapi-placeholder-2\"]"
 ```
 
-The direct probe selects **key 1**, matching FCC's default selection. It does
+By default the direct probe selects **key 1**, matching FCC's default selection. It does
 not rotate credentials or send the entire JSON array as a bearer token. Invalid
 or empty key arrays fail before any API requests. Keys are not printed.
 
@@ -199,7 +199,7 @@ a time on either path.
   event. It measures elapsed time to the first nonempty text delta (TTFT).
 - `--tools` requests one synthetic echo_marker call and validates its name and
   argument without executing it. Unsupported tool choices may return HTTP errors.
-- Reports identify the probe as text, stream or tools. None tests long contexts.
+- Reports identify the probe as text, stream or tools. Use the separate long-context capability for longer input.
 
 ## Regression tests
 
@@ -285,7 +285,7 @@ Offline commands return 1 for missing, invalid or insufficient history and 0 aft
 
 Save a completed run with `./fcc-model-check.sh --json > report.json`. Open it in the [local report viewer](https://bormaxi8080.github.io/fcc-model-check/#viewer). The viewer checks the input, renders fields as text and makes an offline HTML copy. No report is uploaded. Keep exported model names private. Use Clear to remove the rendered results.
 
-The same viewer accepts JSONL history (up to 10 MiB and 10,000 runs). Filter the last 24 hours, 7 days or 30 days relative to your clock. The dashboard compares probe pass rates, latency, errors and FCC routing. Each chart bar is an average of final attempts in a time interval. Missing observations do not count as failures.
+The same viewer accepts JSONL history (up to 10 MiB and 10,000 runs). Filter the last 24 hours, 7 days or 30 days relative to your clock. The dashboard compares probe pass rates, latency, errors and FCC routing. By default each chart bar is an average of final attempts in a time interval. Missing observations do not count as failures.
 
 ## Website tools
 
@@ -297,51 +297,95 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for local brand verification and the rele
 
 The static site uses OSINTech 1.17.0 styles and approved brand assets. After
 updating the CLI version, CHANGELOG or README tables, run `python3 tools/site.py`
-and commit the resulting JSON. Preview with `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`.
+and commit the generated data, precache list and Homebrew formula. Preview with `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`.
 GitHub Actions checks the generated data and exercises the site at three
 viewport widths before deploying only `docs/` from main to GitHub Pages.
 
-## 1.11.2 · Check CLI and browser statistics, formatting, internal links, header rendering, Lighthouse and release downloads in CI.
+[Installation, container, Homebrew, GitHub Action and monitoring examples](INTEGRATIONS.md)
 
-## 1.12.0 · Explain probe outcomes in English or Russian and identify schema 1.0 while accepting legacy reports.
+## Advanced usage
+
+Check CLI and browser statistics, formatting, internal links, header rendering, Lighthouse and release downloads in CI.
+
+### Diagnostics
+
+Explain probe outcomes in English or Russian and identify schema 1.0 while accepting legacy reports.
 - `--explain` — Explain a live run
 - `--lang` — Select en or ru for probe summaries
 - `--troubleshoot` — Check config and connectivity before live probes
 
-## 1.13.0 · Check configured direct keys sequentially on one tier. Stop on rate limiting and never print credentials.
+### Direct keys
+
+Check configured direct keys sequentially on one tier. Stop on rate limiting and never print credentials.
 - `--check-keys` — Check up to 16 keys on Haiku or one chosen tier
 - `--key-index` — Select a direct key starting at 1
 
-## 1.14.0 · Benchmark repeated probes with P95, median TTFT, wall time, paired FCC delta and reported output tokens per transfer second. Stop on AUTH or 429.
+### Benchmarks
+
+Benchmark repeated probes with P95, median TTFT, wall time, paired FCC delta and reported output tokens per transfer second. Stop on AUTH or 429.
 - `--benchmark` — Repeat probes. Preview initial requests with --dry-run
 - `--runs` — Run 1–50 times, default 3
 - `--baseline` — Compare P95 to saved benchmark JSON
 
-## 1.15.0 · Monitor strict runs with thresholds. Set FCC_WEBHOOK_URL for HTTPS or FCC_TELEGRAM_TOKEN and FCC_TELEGRAM_CHAT. Send only incident and recovery text when explicitly enabled. History retains original probes.
+### Monitoring thresholds
+
+Monitor strict runs with thresholds. Set FCC_WEBHOOK_URL for HTTPS or FCC_TELEGRAM_TOKEN and FCC_TELEGRAM_CHAT. Send only incident and recovery text when explicitly enabled. History retains original probes.
 - `--max-latency` — Last attempt limit in ms
 - `--max-ttft` — First text limit in ms for streaming
 - `--alert-after` — Consecutive failures before notification with --watch
 - `--notify` — desktop, webhook, discord or telegram
 
-## 1.16.0 · Select one extra probe per run. Long context sends 8192 filler words and can consume substantial quota. No tool is executed.
+### Capabilities
+
+Select one extra probe per run. Long context sends 8192 filler words and can consume substantial quota. No tool is executed.
 - `--capability` — structured, system, conversation, unicode, parallel-tools or long-context
 
-## 1.17.0 · Use --profile NAME first to select ~/.fcc/profiles/NAME/{.env,server.log,checks.jsonl}. Ignore the ambient NVIDIA key. Endpoint and FCC_TOKEN still come from the process.
+### Profiles
+
+Use --profile NAME first to select ~/.fcc/profiles/NAME/{.env,server.log,checks.jsonl}. Ignore the ambient NVIDIA key. Endpoint and FCC_TOKEN still come from the process.
 - `--profile` — Choose a local file profile as the first option
 
-## 1.18.0 · Manage JSONL history offline. Preview with --dry-run. Changes save a private full backup beside the original. Schedule --rotate-mib periodically.
+### History maintenance
+
+Manage JSONL history offline. Preview with --dry-run. Changes save a private full backup beside the original. Schedule --rotate-mib periodically.
 - `--history-info` — Count runs and bytes
 - `--history-rotate` — Archive all runs
 - `--history-prune` — Retain recent entries, e.g. 90d
 - `--rotate-mib` — Rotate at a specified size
 
-## 1.19.0 · Choose a tier, probe or history export in a terminal. Confirm live requests after preview. Exports require a new file.
+### Terminal menu
+
+Choose a tier, probe or history export in a terminal. Confirm live requests after preview. Exports require a new file.
 - `--interactive` — Open the terminal menu
 
-## 1.20.0 · Explore ?view=dashboard with UTC dates, probe filters, paths, retry counts, hourly errors and selectable percentile, pass rate and TTFT charts.
+### Dashboard
 
-## 1.21.0 · Compare two complete local reports and inspect observed FCC routes. Record three Lighthouse runs and check their median.
+Explore [Dashboard](https://bormaxi8080.github.io/fcc-model-check/?view=dashboard) with UTC dates, probe filters, paths, retry counts, hourly errors and selectable percentile, pass rate and TTFT charts.
 
-## 1.22.0 · Build benchmark and monitoring commands, select OS setup steps and use shared diagnostic advice for reports and symptoms.
+### Report comparison
 
-## 1.23.0 · Use system theme, offline public assets, file drops, full screen, SVG and PNG charts, print to PDF, section search and permanent release links.
+Compare two complete local reports and inspect observed FCC routes. Record three Lighthouse runs and check their median.
+
+### Setup and troubleshooting
+
+Build benchmark and monitoring commands, select OS setup steps and use shared diagnostic advice for reports and symptoms.
+
+### Offline mode and export
+
+Use system theme, offline public assets, file drops, full screen, SVG and PNG charts, print to PDF, section search and permanent release links.
+
+### Distribution
+
+Distribute a checksummed installer, tap formula, container, composite action and scheduler and Grafana examples.
+- `--check-update` — Query the latest GitHub release
+- `--support-bundle` — Preview a 30-day aggregate summary before sharing
+
+Examples. Live benchmarks consume quota. The dry run only prints a request estimate.
+
+```bash
+./fcc-model-check.sh --interactive --lang en
+./fcc-model-check.sh --benchmark --tier opus --runs 3 --dry-run
+./fcc-model-check.sh --benchmark --tier opus --runs 3 --json > baseline.json
+./fcc-model-check.sh --benchmark --tier opus --runs 3 --baseline baseline.json
+./fcc-model-check.sh --history-prune 90d --dry-run
+```

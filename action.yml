@@ -1,0 +1,24 @@
+name: FCC Model Check
+description: Check a preconfigured FCC instance on a trusted Linux runner
+inputs:
+  tier:
+    description: Model tier
+    default: opus
+  mode:
+    description: check-config, dry-run, doctor or live
+    default: check-config
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TIER: ${{ inputs.tier }}
+        MODE: ${{ inputs.mode }}
+      run: |
+        set -eu
+        case "$MODE" in
+          check-config|dry-run|doctor) flags=("--$MODE") ;;
+          live) flags=(--strict) ;;
+          *) exit 1 ;;
+        esac
+        bash "$GITHUB_ACTION_PATH/fcc-model-check.sh" --tier "$TIER" "${flags[@]}"

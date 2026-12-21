@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.osintech.fcc</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/USERNAME/.local/bin/fcc-model-check</string>
+    <string>--strict</string><string>--tier</string><string>opus</string>
+    <string>--history</string><string>/Users/USERNAME/.fcc/checks.jsonl</string>
+  </array>
+  <key>StartInterval</key><integer>900</integer>
+</dict>
+</plist>

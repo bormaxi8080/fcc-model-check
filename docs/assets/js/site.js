@@ -132,7 +132,7 @@ async function loadData(name) {
 }
 const search = $('search');
 const reference = $('reference');
-Promise.all(['reference','reference.ru','flags'].map(loadData)).then(([items, translations, flags]) => {
+Promise.all(['reference','reference.ru','flags','manuals'].map(loadData)).then(([items, translations, flags, manuals]) => {
   flagHelp = flags;
   build();
   for (const [title, description, russian] of items.concat(flags)) {
@@ -155,6 +155,14 @@ Promise.all(['reference','reference.ru','flags'].map(loadData)).then(([items, tr
     const query = search.value.trim().toLowerCase();
     $('doc-results').replaceChildren();
     if (query) {
+      for (const file of manuals) {
+        const at = file.text.toLowerCase().indexOf(query);
+        if (at<0) continue;
+        const link=document.createElement('a');
+        link.href='https://github.com/bormaxi8080/fcc-model-check/blob/main/'+file.name;
+        link.textContent=file.name+' · …'+file.text.slice(Math.max(0,at-28),at+64)+'…';
+        $('doc-results').append(link);
+      }
       for (const entry of document.querySelectorAll('main section[id]:not(#guide):not(#viewer)')) {
         const text = entry.textContent.replace(/\\s+/g,' ');
         const i = text.toLowerCase().indexOf(query);

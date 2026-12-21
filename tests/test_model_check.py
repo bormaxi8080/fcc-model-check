@@ -102,6 +102,28 @@ class Handler(BaseHTTPRequestHandler):
                     "function": {"name": "echo_marker", "arguments": json.dumps(args)}}]}
             else:
                 body["content"] = [{"type": "tool_use", "name": "echo_marker", "input": args}]
+        if mode == "capable":
+            tier = payload["model"].split("/")[-1].upper() if direct else tier
+            marker = tier + ("_DIRECT_OK" if direct else "_ALIAS_OK")
+            if payload.get("tools"):
+                for suffix in ["A","B"]:
+                    args = {"marker":marker+suffix}
+                    if direct:
+                        message = body["choices"][0]["message"]
+                        if suffix == "A":
+                            message["tool_calls"] = []
+                        message["tool_calls"].append({"type":"function","function":{"name":"echo_marker","arguments":json.dumps(args)}})
+                    else:
+                        if suffix == "A":
+                            body["content"] = []
+                        body["content"].append({"type":"tool_use","name":"echo_marker","input":args})
+            else:
+                if "JSON object" in prompt:
+                    marker = json.dumps({"marker":marker})
+                if direct:
+                    body["choices"][0]["message"]["content"] = marker
+                else:
+                    body["content"][-1]["text"] = marker
         if status != 200:
             body = {"error": {"message": "Provider refused the request"}}
         if mode == "invalid_json":
@@ -301,6 +323,8 @@ class ModelCheckTests(unittest.TestCase):
             result = self.run_check(args=("--tier","opus","--capability",kind,"--json"))
             self.assert_status(result,0 if kind=="unicode" else 2)
             self.assertEqual(json.loads(result.stdout)["probe"],kind)
+            if kind!="unicode":
+                self.assert_status(self.run_check("capable",args=("--tier","opus","--capability",kind)),0)
         self.assertGreater(len(self.server.state["requests"][-1][2]["messages"][0]["content"]),50000)
 
     def test_threshold_monitor(self):
@@ -327,6 +351,21 @@ class ModelCheckTests(unittest.TestCase):
     def test_interactive_validation(self):
         self.assert_status(self.run_check(args=("--interactive","--watch","1")),1)
         self.assertFalse(self.server.state["requests"])
+
+    def test_reject_conflicting_operations(self):
+        for args in [("--history-rotate","--support-bundle"),("--interactive","--history-prune","1d"),
+                     ("--check-keys","--explain"),("--runs","2","--max-latency","1")]:
+            self.assert_status(self.run_check(args=args),1)
+        self.assertFalse(self.server.state["requests"])
+
+    def test_private_summary(self):
+        path = str(self.root/"test-history")
+        self.assert_status(self.run_check(args=("--history",path,"--tier","opus")),0)
+        result = self.run_check(args=("--support-bundle","--history",path))
+        self.assert_status(result,0)
+        self.assertEqual(json.loads(result.stdout)["counts"]["samples"],2)
+        for value in [path,"opus","test/","nvapi-"]:
+            self.assertNotIn(value,result.stdout)
 
     def test_benchmark(self):
         flags = ("--benchmark","--tier","opus","--runs","2","--json")

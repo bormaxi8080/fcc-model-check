@@ -1,0 +1,9 @@
+[Unit]
+Description=Run a synthetic FCC probe every 15 minutes
+
+[Timer]
+OnStartupSec=5min
+OnUnitInactiveSec=15min
+
+[Install]
+WantedBy=timers.target

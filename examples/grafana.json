@@ -1,0 +1,80 @@
+{
+  "title": "FCC Model Check",
+  "schemaVersion": 39,
+  "refresh": "5m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "title": "Successful probes",
+      "type": "timeseries",
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "h": 8,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "fcc_probe_success",
+          "legendFormat": "{{tier}} · {{path}} · {{probe}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        }
+      }
+    },
+    {
+      "title": "P95 latency",
+      "type": "timeseries",
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "h": 8,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "fcc_p95_ms",
+          "legendFormat": "{{tier}} · {{path}} · {{probe}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        }
+      }
+    },
+    {
+      "title": "Route mismatches",
+      "type": "timeseries",
+      "id": 3,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "h": 8,
+        "w": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "fcc_route_mismatch",
+          "legendFormat": "{{tier}} · {{path}} · {{probe}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      }
+    }
+  ]
+}

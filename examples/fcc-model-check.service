@@ -1,0 +1,7 @@
+[Unit]
+Description=FCC synthetic probe
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/fcc-model-check --strict --tier opus --history %h/.fcc/checks.jsonl

@@ -1,5 +1,10 @@
 [
   {
+    "version": "1.24.0",
+    "date": "2026-12-21",
+    "notes": "- Pin browser jobs to Ubuntu 24.04 after dependency download timeouts on ubuntu-latest.\n- Reject conflicting operation modes, check successful capability responses and include both manuals in site search.\n- Distribute a checksummed installer, tap formula, container, composite action and scheduler and Grafana examples."
+  },
+  {
     "version": "1.23.0",
     "date": "2026-12-21",
     "notes": "- Use system theme, offline public assets, file drops, full screen, SVG and PNG charts, print to PDF, section search and permanent release links."
