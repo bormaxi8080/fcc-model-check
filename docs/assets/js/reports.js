@@ -57,6 +57,21 @@ function detailsFor(report) {
     tr('Last','Последний'),tr('Total','Всего'),'TTFT',tr('Attempts','Попытки'),tr('Expected','Ожидалось'),tr('Actual','Фактически')
   ], report.results.map(r => [r.tier,r.path,r.probe ?? report.probe,r.status,r.route,
     r.latency_ms,r.total_ms,r.ttft_ms,r.attempts,r.model,r.actual_route])));
+  const chains = report.results.filter(r=>r.path==='fcc');
+  if (chains.length) {
+    const diagram = el('div',undefined,'routes');
+    diagram.append(el('h3',tr('Observed routing','Наблюдаемые маршруты')));
+    for (const r of chains) {
+      const line = el('p');
+      line.append(el('b',r.tier+' · '+(r.probe??report.probe)), ' → FCC → ',
+        el('span',r.actual_route??tr('Unknown','Нет данных')), ' · '+(r.latency_ms??'—')+' ms',
+        el('strong',' '+(r.route??'—'),r.route==='VERIFIED'?'ok':'warn'));
+      if (r.route!=='VERIFIED') line.append(el('br'),tr('Expected ','Ожидалось ')+r.model,
+        typeof r.route_reason==='string'?' · '+r.route_reason:'');
+      diagram.append(line);
+    }
+    panel.append(diagram);
+  }
   return panel;
 }
 function sampleReport(time = Date.now()) {
@@ -221,7 +236,7 @@ function showReports(reports,sample) {
   }
   $('from').value = $('through').value = '';
   $('period').value = $('path-filter').value = '';
-  $('filters').hidden = false;
+  $('filters').hidden = $('baseline-box').hidden = false;
   $('clear').disabled = false;
   $('file-status').textContent = (sample ? tr('Example','Пример') : tr('Local file','Локальный файл')) +
     ' · ' + reports.length + tr(' runs. Export includes model names.', ' запусков. Экспорт содержит имена моделей.');
@@ -232,7 +247,10 @@ let generation = 0;
 function clearReport() {
   generation++;
   historyRuns = [];
-  $('filters').hidden = true;
+  $('filters').hidden = $('baseline-box').hidden = true;
+  $('baseline').value = '';
+  $('comparison').replaceChildren();
+  baselineGeneration++;
   $('model').replaceChildren();
   $('report').replaceChildren();
   $('report-file').value = '';
@@ -259,18 +277,57 @@ $('sample').onclick = () => {
   });
   showReports(examples, true);
 };
+async function parseFile(file) {
+  if (file.size > 10 * 1024 * 1024 || !/[.]jsonl?$/i.test(file.name)) throw Error('file');
+  const text = await file.text();
+  const lines = /[.]jsonl$/i.test(file.name) ? text.trim().split(/\r?\n/).filter(line => line.trim()) : [text];
+  if (!lines.length || lines.length > 10000) throw Error('size');
+  return lines.map(line => validate(JSON.parse(line)));
+}
+function comparison(before, after) {
+  const summarize = runs => {
+    const rows = runs.flatMap(r=>r.results);
+    const n = numbers(rows);
+    return [rows.length,parseFloat(n.pass),n.p95,percentile(rows,'ttft_ms',.5),
+      rows.filter(r=>r.route==='MISMATCH').length];
+  };
+  const old = summarize(before), current = summarize(after);
+  const labels = ['N','PASS %','P95 ms','TTFT P50 ms','MISMATCH'];
+  const table = makeTable(tr('All probes · check sample sizes','Все проверки · учитывайте размер выборки'),
+    [tr('Metric','Метрика'),tr('Before','Было'),tr('Now','Стало'),'Δ'],
+    labels.map((name,i)=>{
+      const a=old[i], b=current[i];
+      const d = a==null || b==null ? null : +(b-a).toFixed(2);
+      return [name,a,b,d==null?null:(d>0?'+':'')+d+(i===1?tr(' pp',' п.п.'):'')];
+    }));
+  table.querySelectorAll('tbody tr').forEach((row,i)=>{
+    if (!i || old[i]==null || current[i]==null || old[i]===current[i]) return;
+    const better = (current[i]>old[i]) === (i===1);
+    row.cells[3].className = better?'ok':'warn';
+    row.cells[3].append(better?' ✓':' ⚠');
+  });
+  return table;
+}
+let baselineGeneration=0;
+$('baseline').onchange = async event=>{
+  const id = ++baselineGeneration;
+  const panel = $('comparison');
+  panel.replaceChildren();
+  try {
+    const before = await parseFile(event.target.files[0]);
+    if (id===baselineGeneration) panel.append(comparison(before,historyRuns));
+  } catch {
+    if (id===baselineGeneration) panel.textContent=tr('Invalid baseline','Ошибка чтения предыдущего файла');
+  }
+};
 $('report-file').onchange = async event => {
   const file = event.target.files[0];
   if (!file) return;
   clearReport();
   const current = generation;
   try {
-    if (file.size > 10 * 1024 * 1024 || !/[.]jsonl?$/i.test(file.name)) throw Error('file');
-    const text = await file.text();
+    const runs = await parseFile(file);
     if (generation !== current) return;
-    const lines = /[.]jsonl$/i.test(file.name) ? text.trim().split(/\r?\n/).filter(line => line.trim()) : [text];
-    if (!lines.length || lines.length > 10000) throw Error('size');
-    const runs = lines.map(line => validate(JSON.parse(line)));
     showReports(runs, false);
   } catch {
     $('file-status').textContent = tr('Invalid report or size limit exceeded.', 'Неверный отчёт или превышен размер файла.');

@@ -88,6 +88,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             page.wait_for_selector("#report .metrics strong")
             assert not page.locator("#report img").count()
             assert not sent, sent
+            page.set_input_files("#baseline", {"name":"before.json", "mimeType":"application/json",
+                                  "buffer":json.dumps(fixture).encode()})
+            page.wait_for_selector("#comparison table")
+            assert "MISMATCH" in page.inner_text(".routes")
+            assert not sent
             previous = dict(fixture, timestamp="2020-01-01T00:00:00Z")
             page.set_input_files("#report-file", {"name":"history.jsonl", "mimeType":"text/plain",
                                     "buffer":(json.dumps(previous)+"\n"+json.dumps(fixture)).encode()})

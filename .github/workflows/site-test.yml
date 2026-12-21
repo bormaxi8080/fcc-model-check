@@ -35,8 +35,16 @@ jobs:
         run: |
           python -m http.server 8040 -d docs &
           trap 'kill $!' EXIT
-          npx --yes lighthouse@12.8.2 http://localhost:8040/ --chrome-flags="--headless --no-sandbox" --only-categories=performance --output=json --output-path="$RUNNER_TEMP/lh.json"
-          jq -e '.categories.performance.score >= 0.70' "$RUNNER_TEMP/lh.json"
+          for i in 1 2 3; do
+            npx --yes lighthouse@12.8.2 http://localhost:8040/ --chrome-flags="--headless --no-sandbox" --only-categories=performance --output=json --output-path="$RUNNER_TEMP/lh-$i.json"
+            jq '.categories.performance.score' "$RUNNER_TEMP/lh-$i.json"
+          done
+          jq -se 'map(.categories.performance.score) | sort | .[1] >= 0.70' "$RUNNER_TEMP"/lh-*.json
+      - if: always() && matrix.browser == 'chromium'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse
+          path: ${{ runner.temp }}/lh-*.json
       - uses: actions/upload-pages-artifact@v5
         if: matrix.browser == 'chromium' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

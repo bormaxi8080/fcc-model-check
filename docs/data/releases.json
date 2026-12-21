@@ -1,5 +1,10 @@
 [
   {
+    "version": "1.21.0",
+    "date": "2026-12-21",
+    "notes": "- Compare two complete local reports and inspect observed FCC routes. Record three Lighthouse runs and check their median."
+  },
+  {
     "version": "1.20.0",
     "date": "2026-12-21",
     "notes": "- Explore ?view=dashboard with UTC dates, probe filters, paths, retry counts, hourly errors and selectable percentile, pass rate and TTFT charts."

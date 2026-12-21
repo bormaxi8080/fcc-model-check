@@ -107,3 +107,6 @@ caption{text-align:left;font-weight:700;margin-bottom:.8rem}
 #filters input{min-width:0;width:100%;box-sizing:border-box}
 td.hot{background:color-mix(in srgb,currentColor 12%,transparent);font-weight:bold;border-bottom:3px solid currentColor}
 td.cool{border-bottom:3px solid var(--os-accent)}
+
+.routes p{overflow-wrap:anywhere;border-inline-start:3px solid var(--os-border);padding-inline-start:1rem}
+#baseline-box[hidden]{display:none}

@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-21
+
+- Compare two complete local reports and inspect observed FCC routes. Record three Lighthouse runs and check their median.
+
 ## [1.20.0] - 2026-12-21
 
 - Explore ?view=dashboard with UTC dates, probe filters, paths, retry counts, hourly errors and selectable percentile, pass rate and TTFT charts.

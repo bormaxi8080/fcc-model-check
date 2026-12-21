@@ -158,6 +158,11 @@ python -m pip install python-dotenv</code></pre>
           <option value="p99">P99 · ms</option><option value="ttft">TTFT P50 · ms</option><option value="rate">PASS · %</option>
         </select></label>
       </div>
+      <label class="filebox" id="baseline-box" hidden>
+        <span data-ru="Сравнить с предыдущим файлом · без фильтров">Compare against earlier file · unfiltered</span>
+        <input type="file" id="baseline" accept=".json,.jsonl">
+      </label>
+      <div id="comparison" aria-live="polite"></div>
       <div id="report"></div>
     </section>
     <section id="monitor">
