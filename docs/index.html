@@ -10,14 +10,54 @@
   <link rel="stylesheet" href="assets/css/tokens.css">
   <link rel="stylesheet" href="assets/css/responsive.css">
   <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script defer src="assets/js/site.js"></script>
 </head>
 <body class="os-kit" data-theme="dark">
   <header>
     <a class="os-brand" href="./"><img width="32" height="32" alt="" src="assets/brand/mark-on-dark.svg">OSINTech</a>
+    <nav aria-label="Main">
+      <a href="#routes">How it works</a>
+      <a href="#start">Quick start</a>
+      <button id="theme" class="os-button" type="button">Light theme</button>
+    </nav>
   </header>
   <main>
-    <h1>FCC Model Check</h1>
-    <p>Check NVIDIA NIM directly and verify where Free Claude Code routes your requests.</p>
+    <section class="hero">
+      <div>
+        <div class="eyebrow">FCC MODEL CHECK <span id="version"></span> · MIT</div>
+        <h1>Know which model <em>actually answers.</em></h1>
+        <p>Check NVIDIA NIM directly, test Free Claude Code aliases and verify the route behind each reply.</p>
+        <nav aria-label="Get started">
+          <a class="os-button os-primary" href="#start">Get started ↓</a>
+          <a class="os-button" href="https://github.com/bormaxi8080/fcc-model-check">View on GitHub ↗</a>
+        </nav>
+      </div>
+      <div id="terminal" class="terminal">
+        <div class="bar">~/fcc-model-check <span>EXAMPLE</span></div>
+        <code><b>$</b> ./fcc-model-check.sh --strict</code>
+        <div id="result">Check direct responses, aliases and observed routes.</div>
+      </div>
+    </section>
+    <section id="routes">
+      <div class="eyebrow">01 / Request paths</div>
+      <h2>One model, two checks</h2>
+      <div class="os-cards">
+        <article><h3>Direct → NVIDIA NIM</h3><p>Ask the configured model for an exact marker. This isolates provider and key errors.</p></article>
+        <article><h3>Alias → FCC → NIM</h3><p>Send the same kind of check through a Claude alias. Compare final text without thinking blocks.</p></article>
+        <article><h3>Request ID → FCC log</h3><p>Match the completed event to the configured model. Even a correct answer can come from a fallback.</p></article>
+      </div>
+    </section>
+    <section id="start">
+      <div class="eyebrow">02 / Quick start</div>
+      <h2>Run locally</h2>
+      <p>Use Bash 3.2+, curl 7.55+, jq and Python 3. Start FCC and configure your model mappings and NVIDIA key in <code>~/.fcc/.env</code>.</p>
+      <pre><code>python3 -m pip install python-dotenv
+git clone https://github.com/bormaxi8080/fcc-model-check.git
+cd fcc-model-check
+./fcc-model-check.sh --strict</code></pre>
+      <p>The script sends synthetic prompts and leaves your FCC configuration unchanged. Requests may consume provider quota.</p>
+    </section>
   </main>
   <footer>
     <a href="https://github.com/bormaxi8080/fcc-model-check">GitHub</a>

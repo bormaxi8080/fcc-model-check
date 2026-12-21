@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-21
+
+- Add responsive navigation, local setup instructions and theme switching.
+
 ## [1.4.1] - 2026-12-21
 
 - Set up the Pages layout with verified OSINTech assets and design tokens.
