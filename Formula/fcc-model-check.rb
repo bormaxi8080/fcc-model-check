@@ -3,9 +3,8 @@ class FccModelCheck < Formula
 
   desc "Check Free Claude Code routes and NVIDIA models"
   homepage "https://github.com/bormaxi8080/fcc-model-check"
-  url "https://github.com/bormaxi8080/fcc-model-check/releases/download/v1.24.0/fcc-model-check.sh"
-  version "1.24.0"
-  sha256 "cd5e65f7f890ecba77a7389e0397eeb478603aa7da9692ee00cb6fc7a0951554"
+  url "https://github.com/bormaxi8080/fcc-model-check/releases/download/v1.24.1/fcc-model-check.sh"
+  sha256 "dc9d89af37df6558289e7d72eed7640ff63cdcc6f18edc2c282593eff4ac6bce"
   license "MIT"
 
   depends_on "jq"
@@ -26,6 +25,13 @@ class FccModelCheck < Formula
   end
 
   test do
-    assert_match version.to_s, shell_output("#{bin}/fcc-model-check --version")
+    assert_equal "fcc-model-check #{version}", shell_output("#{bin}/fcc-model-check --version").strip
+
+    (testpath/"models.env").write "MODEL_OPUS=nvidia_nim/test/opus\n"
+    ENV["FCC_ENV"] = (testpath/"models.env").to_s
+    ENV["NVIDIA_NIM_API_KEY"] = "synthetic-test-key"
+    plan = JSON.parse(shell_output("#{bin}/fcc-model-check --tier opus --dry-run --json"))
+    assert_equal "nvidia_nim/test/opus", plan.fetch("models").fetch("OPUS")
+    assert_equal 2, plan.fetch("initial_requests")
   end
 end

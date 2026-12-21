@@ -1,5 +1,10 @@
 [
   {
+    "version": "1.24.1",
+    "date": "2026-12-21",
+    "notes": "- Let Homebrew infer the version from the release URL to fix a redundant version declaration reported by brew audit.\n- Extend brew test to load a synthetic model configuration through the installed command and verify the offline request plan."
+  },
+  {
     "version": "1.24.0",
     "date": "2026-12-21",
     "notes": "- Pin browser jobs to Ubuntu 24.04 after dependency download timeouts on ubuntu-latest.\n- Reject conflicting operation modes, check successful capability responses and include both manuals in site search.\n- Distribute a checksummed installer, tap formula, container, composite action and scheduler and Grafana examples."

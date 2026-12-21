@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.24.0'
+readonly VERSION='1.24.1'
 
 if [[ "$#" -eq 1 && "$1" == "--check-update" ]]; then
     latest=$(curl -q -fsS --max-time 12 https://api.github.com/repos/bormaxi8080/fcc-model-check/releases/latest | jq -er '.tag_name | select(type=="string")') || exit 1

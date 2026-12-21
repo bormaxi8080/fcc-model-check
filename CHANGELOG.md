@@ -6,6 +6,11 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.24.1] - 2026-12-21
+
+- Let Homebrew infer the version from the release URL to fix a redundant version declaration reported by brew audit.
+- Extend brew test to load a synthetic model configuration through the installed command and verify the offline request plan.
+
 ## [1.24.0] - 2026-12-21
 
 - Pin browser jobs to Ubuntu 24.04 after dependency download timeouts on ubuntu-latest.
