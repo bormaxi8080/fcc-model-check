@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.11.1",
+    "date": "2026-12-21",
+    "notes": "- Update actions/upload-pages-artifact from v3 to v5 and actions/deploy-pages from v4 to v5 for GitHub Pages (PR #1)."
+  },
+  {
+    "version": "1.11.0",
+    "date": "2026-12-21",
+    "notes": "- Verify available brand sources against the pinned release, check the curl minimum in doctor and reduce the diagnostic metadata shown.\n- Repeat live checks at an explicit interval, compare recent runs and calculate per-model statistics offline.\n- Export history to CSV, standalone HTML or Prometheus text format. Include localized monitoring examples and check CLI reference coverage."
+  },
+  {
+    "version": "1.10.0",
+    "date": "2026-12-21",
+    "notes": "- Explore local JSONL history by time range, model and path. Compare pass rates, median and P95 latency, authentication failures, rate limits and fallback routes.\n- Add an accessible time chart with a data table, synthetic history and filtered offline HTML exports."
+  },
+  {
+    "version": "1.9.0",
+    "date": "2026-12-21",
+    "notes": "- Read JSON reports locally, inspect timings and routes, clear results and save a standalone HTML copy.\n- Check file size, reject malformed data and test that report content cannot create HTML elements or trigger requests."
+  },
+  {
     "version": "1.8.0",
     "date": "2026-12-21",
     "notes": "- Build validated commands, explore 14 linked scenarios, switch language and follow route evidence in the interactive guide.\n- Add separate installation instructions, CLI lookup, downloads, FAQ and structured metadata. Test Chromium, Firefox and WebKit with axe-core."

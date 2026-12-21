@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="assets/css/components.css">
   <link rel="stylesheet" href="assets/css/site.css">
   <script defer src="assets/js/site.js"></script>
+  <script defer src="assets/js/reports.js"></script>
   <script defer src="assets/js/demo.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"FCC Model Check","operatingSystem":"macOS, Linux","applicationCategory":"DeveloperApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"codeRepository":"https://github.com/bormaxi8080/fcc-model-check"}</script>
 </head>
@@ -31,6 +32,7 @@
     <nav aria-label="Main">
       <a href="#start"><span data-ru="Установка">Install</span></a>
       <a href="#builder"><span data-ru="Команда">Builder</span></a>
+      <a href="#viewer"><span data-ru="Отчёт">Report</span></a>
       <a href="#guide"><span data-ru="Справка">Reference</span></a>
       <a href="#changes"><span data-ru="Версии">Releases</span></a>
     </nav>
@@ -121,8 +123,48 @@ python -m pip install python-dotenv</code></pre>
         <p id="explain"></p>
       </form>
     </section>
+    <section id="viewer">
+      <div class="eyebrow">04 / <span data-ru="Локальные данные">Local data</span></div>
+      <h2><span data-ru="Отчёты и история">Report &amp; history</span></h2>
+      <p><span data-ru="Создайте отчёт в терминале и откройте его здесь. Обработка идёт в этой вкладке. Выбирайте только отчёт JSON или историю JSONL, не файл .env.">Generate a report in your terminal, then open it here. Processing stays in this tab. Only open JSON or JSONL reports, never your .env file.</span></p>
+      <pre><code>./fcc-model-check.sh --strict --json &gt; report.json</code></pre>
+      <pre><code>./fcc-model-check.sh --strict --history "$HOME/.fcc/checks.jsonl"</code></pre>
+      <a href="#monitor"><span data-ru="Мониторинг и экспорт ↓">Monitoring and exports ↓</span></a>
+      <div class="filebox">
+        <label for="report-file"><span data-ru="Выберите JSON или JSONL · до 10 МиБ">Choose JSON or JSONL · up to 10 MiB</span></label>
+        <input id="report-file" type="file" accept=".json,.jsonl,application/json">
+        <div class="controls">
+          <button id="sample" class="os-button" type="button"><span data-ru="Открыть пример">Try sample data</span></button>
+          <button id="clear" class="os-button" type="button" disabled><span data-ru="Очистить">Clear</span></button>
+          <button id="export" class="os-button" type="button" disabled><span data-ru="Сохранить HTML">Save as HTML</span></button>
+        </div>
+      </div>
+      <p id="file-status" role="status"></p>
+      <div class="pair" id="filters" hidden>
+        <label><span data-ru="Период">Period</span><select id="period" class="os-field">
+          <option value="" data-ru="Всё время">All time</option><option value="24" data-ru="24 часа">24 hours</option>
+          <option value="168" data-ru="7 дней">7 days</option><option value="720" data-ru="30 дней">30 days</option>
+        </select></label>
+        <label><span data-ru="Модель">Model</span><select id="model" class="os-field"></select></label>
+        <label><span data-ru="Путь">Path</span><select id="path-filter" class="os-field"><option value="" data-ru="Все">All</option><option value="direct">NVIDIA</option><option value="fcc">FCC</option></select></label>
+      </div>
+      <div id="report"></div>
+    </section>
+    <section id="monitor">
+      <div class="eyebrow">05 / <span data-ru="Автоматизация">Automation</span></div>
+      <h2><span data-ru="Мониторинг и экспорт">Monitor & export</span></h2>
+      <p><span data-ru="Первая команда запускает проверки через пять минут после завершения каждой серии и расходует квоту. Остановите её сочетанием Ctrl+C. Остальные команды читают историю без сети.">The first command repeats live checks five minutes after each run and consumes quota. Stop with Ctrl+C. The remaining commands read local history without network access.</span></p>
+      <div class="os-cards">
+        <article><h3><span data-ru="Наблюдение">Watch</span></h3><pre><code>./fcc-model-check.sh --watch 300 --history "$HOME/.fcc/checks.jsonl"</code></pre></article>
+        <article><h3><span data-ru="Сравнение">Compare</span></h3><pre><code>./fcc-model-check.sh --compare</code></pre></article>
+        <article><h3><span data-ru="Статистика">Statistics</span></h3><pre><code>./fcc-model-check.sh --stats 24h</code></pre></article>
+        <article><h3><span data-ru="CSV">CSV</span></h3><pre><code>./fcc-model-check.sh --stats 7d --export csv &gt; week.csv</code></pre></article>
+        <article><h3><span data-ru="HTML">HTML</span></h3><pre><code>./fcc-model-check.sh --export html &gt; latest.html</code></pre></article>
+        <article><h3><span data-ru="Prometheus">Prometheus</span></h3><pre><code>./fcc-model-check.sh --export prometheus &gt; fcc.prom</code></pre></article>
+      </div>
+    </section>
     <section id="guide">
-      <div class="eyebrow">04 / <span data-ru="Справочник">Reference</span></div>
+      <div class="eyebrow">06 / <span data-ru="Справочник">Reference</span></div>
       <h2><span data-ru="Параметры и диагностика">Flags & troubleshooting</span></h2>
       <label for="search"><span data-ru="Поиск по параметру, коду HTTP или переменной">Search by flag, HTTP code or variable</span></label>
       <input class="os-field" type="search" id="search" placeholder="429, --stream, FCC_LOG">

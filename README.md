@@ -18,13 +18,15 @@ Claude-compatible alias through FCC. It never changes the FCC configuration.
 ## Requirements and usage
 
 - Bash (including macOS Bash 3.2), `curl` 7.55+ (header input from stdin), and `jq`
-- Python 3 with `python-dotenv` available to that interpreter
+- Python 3.9+ with `python-dotenv` available to that interpreter
 - A running FCC server and an NVIDIA NIM key
 - FCC model mappings in `~/.fcc/.env`
 
 If needed, install the Python dependency in your chosen Python environment:
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 python3 -m pip install python-dotenv
 ```
 
@@ -260,9 +262,36 @@ failed checks. New files are private (0600). Reports contain model identifiers,
 not prompts or raw response bodies. A history write error exits 1 even if
 the probe report itself indicates success.
 
+### Offline statistics and integrations
+
+Use `--watch 300` to repeat probes five minutes after each run until Ctrl+C. Each run consumes quota. Save history explicitly with `--history`. With `--json` the watcher prints a separate JSON object for each completed run. Use a scheduler instead when you need each exit status.
+
+```bash
+./fcc-model-check.sh --watch 300 --strict --history "$HOME/.fcc/checks.jsonl"
+# Run the following separately, without keys or an FCC connection.
+./fcc-model-check.sh --stats 24h
+./fcc-model-check.sh --stats 7d --tier opus,sonnet --json
+./fcc-model-check.sh --compare --fcc-only
+./fcc-model-check.sh --stats 30d --export csv > month.csv
+./fcc-model-check.sh --export html > latest.html
+./fcc-model-check.sh --export prometheus > fcc.prom.tmp && mv fcc.prom.tmp fcc.prom
+```
+
+The offline modes read `~/.fcc/checks.jsonl` or the path passed to `--history`. Select a positive number of hours or days. Counts and pass percentages describe sampled probes grouped by tier, path, probe and model. Mean, median and nearest-rank P95 use available final-attempt timings. Compare uses the last two matching records in append order. A positive delta means a slower result. Export alone reads the latest matching record. Place the Prometheus file in your node_exporter textfile collector directory. Rotate histories and keep report permissions private. Never redirect output back into the input history.
+
+Offline commands return 1 for missing, invalid or insufficient history and 0 after a successful analysis regardless of historical failures. Their JSON is an analysis result, separate from the probe schema.
+
+## Reading a report
+
+Save a completed run with `./fcc-model-check.sh --json > report.json`. Open it in the [local report viewer](https://bormaxi8080.github.io/fcc-model-check/#viewer). The viewer checks the input, renders fields as text and makes an offline HTML copy. No report is uploaded. Keep exported model names private. Use Clear to remove the rendered results.
+
+The same viewer accepts JSONL history (up to 10 MiB and 10,000 runs). Filter the last 24 hours, 7 days or 30 days relative to your clock. The dashboard compares probe pass rates, latency, errors and FCC routing. Each chart bar is an average of final attempts in a time interval. Missing observations do not count as failures.
+
 ## Website tools
 
 [Choose tiers and build commands](https://bormaxi8080.github.io/fcc-model-check/#builder) or open the [Russian interface](https://bormaxi8080.github.io/fcc-model-check/?lang=ru). Share a demo via its link or link directly to a reference entry. Run browser tests with Playwright and axe-core 4.10.3 installed (set AXE_PATH to the local axe.min.js file if needed).
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local brand verification and the release procedure.
 
 ## Website maintenance
 

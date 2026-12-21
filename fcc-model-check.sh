@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.8.0'
+readonly VERSION='1.11.1'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -44,8 +44,28 @@ parallel=0
 history_file=""
 require_route=0
 inspection=""
+original=("$@")
+watch=""
+stats_window=""
+format=""
+compare=0
 while (( $# )); do
     case "$1" in
+        --watch)
+            if [[ -n "$watch" || ! "${2:-}" =~ ^[1-9][0-9]{0,7}$ ]]; then
+                echo "ERROR: --watch needs positive seconds" >&2; exit 1
+            fi
+            watch_index=$((${#original[@]} - $#))
+            watch="$2"; shift ;;
+        --stats)
+            if [[ ! "${2:-}" =~ ^[1-9][0-9]{0,5}[hd]$ ]]; then
+                echo "ERROR: --stats needs a window such as 24h or 7d" >&2; exit 1
+            fi
+            stats_window="$2"; shift ;;
+        --compare) compare=1 ;;
+        --export)
+            case "${2:-}" in csv|html|prometheus) format="$2"; shift ;;
+                *) echo "ERROR: choose csv, html or prometheus" >&2; exit 1 ;; esac ;;
         --doctor|--check-config|--dry-run|--list-models)
             if [[ -n "$inspection" ]]; then echo "Choose one inspection mode" >&2; exit 1; fi
             inspection="$1" ;;
@@ -80,6 +100,8 @@ while (( $# )); do
             done ;;
         --help|-h)
             echo "Usage: $0 [--strict] [--json] [--stream | --tools | --all-probes] [--history FILE] [--parallel] [--require-route] [--tier NAME[,NAME...]] [--direct-only | --fcc-only] | --version"
+            echo "Monitor: --watch SECONDS (repeat live probes until interrupted)"
+            echo "Offline: [--stats 24h|7d | --compare] [--history FILE] [--json | --export csv|html|prometheus]"
             echo "Catalog: --list-models [--json]"
             echo "Inspection: --doctor (FCC reachability), --check-config or --dry-run (offline)"
             echo "Strict mode: exit 2 for temporary failures or inconclusive semantics."
@@ -96,11 +118,163 @@ if (( require_route && !fcc )); then
     echo "ERROR: --require-route needs the FCC path" >&2
     exit 1
 fi
+if [[ -n "$stats_window" || "$compare" == 1 || -n "$format" ]]; then
+    if [[ -n "$inspection" || -n "$watch" || ( -n "$stats_window" && "$compare" == 1 ) ||
+          ( -n "$format" && "$json" == 1 ) || "$probe" != text || "$parallel" == 1 || "$require_route" == 1 ]]; then
+        echo "ERROR: choose one history operation and one output format without probe options." >&2
+        exit 1
+    fi
+    "$PYTHON_BIN" - "${history_file:-$HOME/.fcc/checks.jsonl}" "$stats_window" "$compare" "$format" "$json" "$direct" "$fcc" "${tiers[@]}" <<'PYANALYZE'
+import csv
+import datetime as dt
+import fcntl
+import html
+import json
+import math
+import os
+import stat
+import statistics
+import sys
+import time
+from collections import defaultdict, deque
+
+path, window, compare, fmt, machine, direct, fcc, *tiers = sys.argv[1:]
+paths = [p for p, enabled in [('direct', direct), ('fcc', fcc)] if int(enabled)]
+mode = 'stats' if window else 'compare' if int(compare) else 'latest'
+cutoff = time.time() - int(window[:-1]) * (3600 if window.endswith('h') else 86400) if window else 0
+recent = deque(maxlen=2 if mode == 'compare' else 1)
+groups = defaultdict(list)
+identity = ['tier','path','probe']
+def key(row):
+    return tuple(row[k] for k in identity)
+
+def read_run(line):
+    report = json.loads(line)
+    timestamp = dt.datetime.fromisoformat(report['timestamp'].replace('Z','+00:00'))
+    if timestamp.tzinfo is None or not isinstance(report['results'], list):
+        raise ValueError
+    if timestamp.timestamp() < cutoff:
+        return []
+    rows = []
+    for item in report['results']:
+        if item['tier'] not in tiers or item['path'] not in paths:
+            continue
+        row = {k:item.get(k) for k in ('tier','path','model','status','route','latency_ms','total_ms','ttft_ms','attempts')}
+        row.update(probe=item.get('probe',report.get('probe','text')), timestamp=report['timestamp'])
+        if not all(isinstance(row[k],str) for k in ('model','status','probe')) or any(
+                row[k] is not None and (type(row[k]) is not int or row[k]<0)
+                for k in ('latency_ms','total_ms','ttft_ms','attempts')):
+            raise ValueError
+        if row['status'] not in ('PASS','ERROR','AUTH','RATE-LIMIT','TEMPORARY','404','INCONCLUSIVE','EOL') or row['probe'] not in ('text','stream','tools') or row['route'] not in (None,'MISMATCH','VERIFIED','UNVERIFIED'):
+            raise ValueError
+        rows.append(row)
+    return rows
+
+line_no = 0
+try:
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, encoding='utf-8') as source:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError
+        fcntl.flock(fd, fcntl.LOCK_SH)
+        for line_no, line in enumerate(source, 1):
+            if not line.strip():
+                continue
+            rows = read_run(line)
+            if not rows:
+                continue
+            if mode == 'stats':
+                for row in rows:
+                    groups[key(row)+(row['model'],)].append(row)
+            else:
+                recent.append({key(row):row for row in rows})
+except (OSError, ValueError, TypeError, AttributeError, KeyError, OverflowError, RecursionError):
+    sys.exit(f"ERROR: cannot read history or invalid report at line {line_no}")
+
+output = []
+if mode == 'stats':
+    for group, rows in groups.items():
+        times = sorted(r['latency_ms'] for r in rows if r['latency_ms'] is not None)
+        passed = sum(r['status']=='PASS' for r in rows)
+        output.append(dict(zip(identity + ['model'], group), samples=len(rows),
+            pass_percent=round(100*passed/len(rows), 2),
+            mean_ms=round(statistics.mean(times), 2) if times else None,
+            median_ms=statistics.median(times) if times else None,
+            p95_ms=times[math.ceil(0.95*len(times))-1] if times else None,
+            auth=sum(r['status']=='AUTH' for r in rows),
+            rate_limits=sum(r['status']=='RATE-LIMIT' for r in rows),
+            mismatches=sum(r['route']=='MISMATCH' for r in rows)))
+elif mode == 'compare':
+    if len(recent) != 2:
+        sys.exit("ERROR: two matching runs required")
+    before, after = recent
+    for group in sorted(before.keys() | after.keys()):
+        old, new = before.get(group, {}), after.get(group, {})
+        a, b = old.get('latency_ms'), new.get('latency_ms')
+        output.append(dict(zip(identity,group), previous_model=old.get('model'), model=new.get('model'),
+            previous_status=old.get('status'), status=new.get('status'),
+            previous_route=old.get('route'), route=new.get('route'),
+            delta_ms=b-a if a is not None and b is not None else None))
+elif recent:
+    output = list(recent[-1].values())
+if not output:
+    sys.exit("ERROR: no matching history")
+fields = list(output[0])
+def cell(value):
+    return '-' if value is None else ''.join(c if c.isprintable() else ' ' for c in str(value))
+if int(machine):
+    print(json.dumps(dict(mode=mode,window=window or None,results=output)))
+elif fmt == 'html':
+    print('<!doctype html><html lang="en"><meta charset="utf-8"><title>FCC Model Check</title>')
+    print('<style>body{font:16px system-ui;color:#142c2a}td,th{padding:.6rem;border-bottom:1px solid #ccc;text-align:left}</style>')
+    print('<h1>FCC Model Check</h1><table><caption>'+mode+' '+window+'</caption>')
+    print('<tr>'+''.join('<th>'+f+'</th>' for f in fields)+'</tr>')
+    for row in output:
+        print('<tr>'+''.join('<td>'+html.escape(cell(row[f]))+'</td>' for f in fields)+'</tr>')
+    print('</table></html>')
+elif fmt == 'prometheus':
+    for row in output:
+        labels = ','.join(k+'='+json.dumps(cell(row[k]), ensure_ascii=False)
+                          for k in identity + ['model'])
+        for name, val in row.items():
+            if isinstance(val,(int,float)):
+                print('fcc_'+name+'{'+labels+'}',val)
+        if 'status' in row:
+            print('fcc_probe_success{'+labels+'}',int(row['status']=='PASS'))
+            print('fcc_route_mismatch{'+labels+'}',int(row['route']=='MISMATCH'))
+else:
+    writer = csv.writer(sys.stdout, delimiter=',' if fmt=='csv' else '\t', lineterminator='\n')
+    writer.writerow(fields)
+    for row in output:
+        values = []
+        for f in fields:
+            value = cell(row[f])
+            if fmt == 'csv' and isinstance(row[f],str) and value.lstrip().startswith(('=', '+', '-', '@')):
+                value = "'" + value
+            values.append(value)
+        writer.writerow(values)
+PYANALYZE
+    exit $?
+fi
+if [[ -n "$watch" ]]; then
+    if [[ -n "$inspection" ]]; then echo "ERROR: watch requires live probes" >&2; exit 1; fi
+    unset "original[$watch_index]" "original[$((watch_index+1))]"
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    while true; do
+        "$BASH" "$0" ${original[@]+"${original[@]}"}
+        sleep "$watch" || exit 1
+    done
+fi
 if [[ -n "$inspection" && -n "$history_file" ]]; then
     echo "Inspection cannot write probe history" >&2
     exit 1
 fi
 if [[ "$inspection" == --doctor ]]; then
+    if ! curl -q --version | awk 'NR == 1 {split($2,v,"."); ok=(v[1]>7 || (v[1]==7 && v[2]>=55))} END {exit !ok}'; then
+        echo "ERROR: curl 7.55+ required" >&2
+        exit 1
+    fi
     printf 'Bash %s · Python %s · curl %s · jq %s\n' "$BASH_VERSION" "$PYTHON_BIN" \
         "$(curl -q --version | awk 'NR==1 {print $2}')" "$(jq --version)" >&2
 fi
@@ -170,6 +344,9 @@ try:
     result = {key: values.get(key) or "" for key in (
         "MODEL_FABLE", "MODEL_OPUS", "MODEL_SONNET", "MODEL_HAIKU"
     )}
+    for value in result.values():
+        if value.startswith(("nvapi-", "github_pat_")) or any(ord(c) < 32 for c in value):
+            raise ValueError
     # Match the default FCC numbered credential selection: key 1.
     result["NVIDIA_NIM_API_KEY"] = keys[0].strip()
     print(json.dumps(result))
@@ -397,9 +574,9 @@ alias_auth=0
 # Print metadata even when HTTP 200 contains no usable final text.
 print_response_diagnostics() {
     jq -r '
-        "  Stop reason   : \(.stop_reason // .choices[0].finish_reason // "?")",
+        "  Stop reason   : \((.stop_reason // .choices[0].finish_reason) as $s | if (["stop","length","end_turn","max_tokens","stop_sequence","tool_use","tool_calls","refusal","content_filter"] | index($s)) then $s else "?" end)",
         "  Usage         : \((.usage // {}) | with_entries(select(.key | test("^(input|output|prompt|completion|total)_tokens$"))) | map_values(select(type == "number")) | tojson)",
-        "  Content types : \([.content[]? | objects | .type] | join(", "))"
+        "  Content types : \([.content[]? | objects | .type | select(.=="text" or .=="tool_use" or .=="thinking")] | join(", "))"
     ' "$1" 2>/dev/null
 }
 

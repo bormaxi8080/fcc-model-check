@@ -44,3 +44,11 @@ for section in (root / "CHANGELOG.md").read_text().split("\n## ")[1:]:
 if entries[0]["version"] != version:
     raise ValueError("Script and changelog versions disagree")
 (data / "releases.json").write_text(json.dumps(entries, indent=2, ensure_ascii=False) + "\n")
+
+# Do not ship a stale option reference or omit a translation.
+flags = json.loads((data / "flags.json").read_text())
+translated = json.loads((data / "reference.ru.json").read_text())
+help_text = subprocess.check_output(["bash", str(root / "fcc-model-check.sh"), "--help"], text=True)
+missing = set(re.findall(r"--[a-z][a-z-]+", help_text)) - {item[0] for item in flags}
+if missing or any(title not in translated for title, _ in reference):
+    raise ValueError(f"Check CLI reference and Russian translations {missing}")

@@ -1,4 +1,5 @@
 """Run in CI against a temporary loopback server serving only the Pages directory."""
+import json
 import os
 import sys
 from functools import partial
@@ -36,7 +37,41 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         page.check("[name=dry-run]")
         assert "--history" not in page.inner_text("#output")
         assert "--dry-run" in page.inner_text("#output")
+        assert page.locator("#monitor article").count() == 6
+        page.click("#sample")
+        page.wait_for_selector("#report .metrics strong")
+        assert "MISMATCH" in page.inner_text("#report")
+        assert page.locator(".bar-value").count() > 1
+        page.select_option("#period", "24")
+        page.select_option("#path-filter", "direct")
+        assert page.locator("#report td.warn").count() == 0
+        page.click("#clear")
+        assert not page.locator("#report table").count()
         if width == 1440:
+            fixture = page.evaluate("sampleReport()")
+            fixture["results"][0]["model"] = "<img src=x onerror=alert(1)>"
+            sent = []
+            page.on("request", lambda req: sent.append(req.url))
+            page.set_input_files("#report-file", {"name":"run.json", "mimeType":"application/json",
+                                  "buffer":json.dumps(fixture).encode()})
+            page.wait_for_selector("#report .metrics strong")
+            assert not page.locator("#report img").count()
+            assert not sent, sent
+            previous = dict(fixture, timestamp="2020-01-01T00:00:00Z")
+            page.set_input_files("#report-file", {"name":"history.jsonl", "mimeType":"text/plain",
+                                    "buffer":(json.dumps(previous)+"\n"+json.dumps(fixture)).encode()})
+            page.wait_for_function("document.querySelector('.metrics strong')?.textContent === '16'")
+            page.select_option("#period", "168")
+            assert page.locator(".metrics strong").first.inner_text() == "8"
+            assert not sent, sent
+            with page.expect_download() as saved:
+                page.click("#export")
+            html = saved.value.path().read_text()
+            assert "&lt;img" in html and "<script" not in html
+            page.set_input_files("#report-file", {"name":"bad.json", "mimeType":"application/json", "buffer":b"{}"})
+            page.wait_for_function("document.querySelector('#file-status').textContent.includes('Invalid')")
+            assert page.is_disabled("#export")
+            page.click("#sample")
             page.add_script_tag(path=os.getenv("AXE_PATH", "node_modules/axe-core/axe.min.js"))
             violations = page.evaluate("""async () => (await axe.run(document, {
                 runOnly:{type:'tag', values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}

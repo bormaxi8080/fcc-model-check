@@ -6,6 +6,26 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-21
+
+- Update actions/upload-pages-artifact from v3 to v5 and actions/deploy-pages from v4 to v5 for GitHub Pages (PR #1).
+
+## [1.11.0] - 2026-12-21
+
+- Verify available brand sources against the pinned release, check the curl minimum in doctor and reduce the diagnostic metadata shown.
+- Repeat live checks at an explicit interval, compare recent runs and calculate per-model statistics offline.
+- Export history to CSV, standalone HTML or Prometheus text format. Include localized monitoring examples and check CLI reference coverage.
+
+## [1.10.0] - 2026-12-21
+
+- Explore local JSONL history by time range, model and path. Compare pass rates, median and P95 latency, authentication failures, rate limits and fallback routes.
+- Add an accessible time chart with a data table, synthetic history and filtered offline HTML exports.
+
+## [1.9.0] - 2026-12-21
+
+- Read JSON reports locally, inspect timings and routes, clear results and save a standalone HTML copy.
+- Check file size, reject malformed data and test that report content cannot create HTML elements or trigger requests.
+
 ## [1.8.0] - 2026-12-21
 
 - Build validated commands, explore 14 linked scenarios, switch language and follow route evidence in the interactive guide.

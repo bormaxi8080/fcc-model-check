@@ -88,5 +88,30 @@
     "NVIDIA_MODELS_URL",
     "Trusted model catalog endpoint",
     "Доверенный адрес каталога моделей"
+  ],
+  [
+    "--watch",
+    "Repeat after a delay in seconds until Ctrl+C",
+    "Повторять через указанное число секунд до Ctrl+C"
+  ],
+  [
+    "--stats",
+    "Analyze local history for a window such as 24h or 7d",
+    "Статистика из истории за период, например 24h или 7d"
+  ],
+  [
+    "--compare",
+    "Compare the last two matching runs",
+    "Сравнить два последних подходящих запуска"
+  ],
+  [
+    "--export",
+    "Write CSV, HTML or Prometheus data to stdout",
+    "Вывести данные CSV, HTML или Prometheus"
+  ],
+  [
+    "-h",
+    "Show usage",
+    "Показать справку"
   ]
 ]
