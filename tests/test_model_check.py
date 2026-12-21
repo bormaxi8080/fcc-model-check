@@ -287,6 +287,18 @@ class ModelCheckTests(unittest.TestCase):
         self.assert_status(result, 1)
         self.assertEqual(self.server.state["requests"], [])
 
+    def test_benchmark(self):
+        flags = ("--benchmark","--tier","opus","--runs","2","--json")
+        plan = self.run_check(args=flags+("--dry-run",))
+        self.assert_status(plan,0)
+        self.assertEqual(json.loads(plan.stdout)["initial_requests"],4)
+        self.assertFalse(self.server.state["requests"])
+        result = self.run_check(args=flags)
+        self.assert_status(result,0)
+        rows = json.loads(result.stdout)["benchmark"]
+        self.assertEqual(rows[0]["samples"],2)
+        self.assertIsNotNone(rows[1]["fcc_minus_direct_ms"])
+
     def test_select_keys(self):
         result = self.run_check(args=("--check-keys","--json"))
         self.assert_status(result,0)

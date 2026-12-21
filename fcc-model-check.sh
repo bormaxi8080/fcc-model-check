@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.13.0'
+readonly VERSION='1.14.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -38,7 +38,7 @@ FCC_MAX_TIME="${FCC_MAX_TIME:-180}"
 # Optional orchestration. Keep individual probes in the Bash engine below.
 for option in "$@"; do
     case "$option" in
-        --check-keys | --explain | --troubleshoot | --lang)
+        --benchmark | --runs | --baseline | --check-keys | --explain | --troubleshoot | --lang)
             exec "$PYTHON_BIN" - "$BASH" "$0" "$@" <<'PYCONTROL'
 import argparse
 import json
@@ -52,6 +52,9 @@ parser.add_argument("--lang", choices=["en","ru"], default="en")
 parser.add_argument("--explain", action="store_true")
 parser.add_argument("--troubleshoot", action="store_true")
 parser.add_argument("--check-keys", action="store_true")
+parser.add_argument("--benchmark",action="store_true")
+parser.add_argument("--runs",type=int)
+parser.add_argument("--baseline")
 args, rest = parser.parse_known_args(argv)
 ru = args.lang == "ru"
 def tr(en, russian):
@@ -76,6 +79,70 @@ advice = {
 }
 
 machine = "--json" in rest
+if args.benchmark:
+    import math
+    import statistics
+    import collections
+    count = args.runs if args.runs is not None else 3
+    if not 1 <= count <= 50 or args.check_keys or any(x in rest for x in
+            ("--stats","--compare","--watch","--list-models","--doctor","--check-config","--export","--history")):
+        parser.error("Benchmark needs 1–50 runs and live probe options")
+    flags = [x for x in rest if x not in ("--dry-run","--json")] + ["--json"]
+    pre = run([*flags,"--dry-run"])
+    if pre.returncode:
+        sys.exit("Invalid benchmark configuration")
+    plan = json.loads(pre.stdout)
+    initial = plan["initial_requests"]*count
+    if "--dry-run" in rest:
+        print(json.dumps(dict(runs=count,initial_requests=initial)))
+        sys.exit(0)
+    previous = {}
+    if args.baseline:
+        try:
+            with open(args.baseline) as f:
+                previous = {r["id"]:r["p95_ms"] for r in json.load(f)["benchmark"]}
+            if any(type(x) not in (int,float,type(None)) for x in previous.values()):
+                raise ValueError
+        except (ValueError,TypeError,KeyError,OSError):
+            sys.exit("Invalid benchmark baseline")
+    print(tr("Initial requests","Первичных запросов"),initial,file=sys.stderr)
+    groups = collections.defaultdict(list)
+    codes = []
+    for i in range(count):
+        result = run(flags)
+        if not result.stdout:
+            sys.exit("Benchmark setup failed")
+        codes.append(result.returncode)
+        for row in json.loads(result.stdout)["results"]:
+            groups[row["tier"],row["model"],row["probe"],row["path"]].append(row)
+        if any(rs[-1]["status"] in ("AUTH","RATE-LIMIT") for rs in groups.values()):
+            break
+    output = []
+    def median(values):
+        items = [v for v in values if v is not None]
+        return round(statistics.median(items),2) if items else None
+    for key, rows in groups.items():
+        identity = "/".join(key)
+        times = sorted(r["latency_ms"] for r in rows if r["latency_ms"] is not None)
+        p95 = times[math.ceil(len(times)*.95)-1] if times else None
+        prior = previous.get(identity)
+        direct = groups.get((*key[:3],"direct"),[]) if key[-1]=="fcc" else []
+        delta = median(b["latency_ms"]-a["latency_ms"] for a,b in zip(direct,rows)
+                       if a["status"]==b["status"]=="PASS" and None not in (a["latency_ms"],b["latency_ms"]))
+        output.append(dict(id=identity,samples=len(rows),pass_percent=round(100*sum(r["status"]=="PASS" for r in rows)/len(rows),2),
+            p95_ms=p95,median_ms=median(times),ttft_ms=median(r["ttft_ms"] for r in rows),
+            total_ms=median(r["total_ms"] for r in rows),fcc_minus_direct_ms=delta,
+            p95_change_ms=p95-prior if None not in (prior,p95) else None,
+            tokens_per_second=median(1000*r["output_tokens"]/r["latency_ms"] for r in rows
+                if r.get("output_tokens") and r["latency_ms"] and r["status"]=="PASS")))
+    if machine:
+        print(json.dumps(dict(benchmark=output)))
+    else:
+        for item in output:
+            print(" ".join(f"{k}={v}" for k,v in item.items()))
+    sys.exit(1 if 1 in codes else max(codes))
+if args.runs is not None or args.baseline:
+    parser.error("Use --benchmark")
 if args.check_keys:
     # One selected tier, one attempt per configured credential. Stop on quota.
     keys_parser = argparse.ArgumentParser(allow_abbrev=False)
@@ -250,6 +317,7 @@ while (($#)); do
         --help | -h)
             echo "Usage: $0 [--strict] [--json] [--stream | --tools | --all-probes] [--history FILE] [--parallel] [--require-route] [--tier NAME[,NAME...]] [--direct-only | --fcc-only] | --version"
             echo "Direct credentials: --key-index N | --check-keys [--tier NAME]"
+            echo "Benchmark: --benchmark [--runs N] [--baseline FILE] [--dry-run]"
             echo "Diagnostics: --explain | --troubleshoot [--lang en|ru]"
             echo "Monitor: --watch SECONDS (repeat live probes until interrupted)"
             echo "Offline: [--stats 24h|7d | --compare] [--history FILE] [--json | --export csv|html|prometheus]"
@@ -1529,13 +1597,17 @@ count_alias_result() {
 
 statuses=(PASS 404 RATE-LIMIT ERROR INCONCLUSIVE EOL TEMPORARY AUTH)
 record_probe() {
-    local elapsed
+    local elapsed tokens=null source="$tmp_dir/fcc-${tier}.json"
+    if [[ "$1" == direct ]]; then source="$tmp_dir/nvidia-${tier}.json"; fi
+    if [[ "$2" == 0 && "$probe" != stream && -s "$source" ]]; then
+        tokens=$(jq -s '.[0].usage | (.output_tokens // .completion_tokens) | if type == "number" and . >= 0 then . else null end' "$source" 2>/dev/null) || tokens=null
+    fi
     elapsed=$(jq -n --argjson start "$started" '[0, ((now * 1000 | floor) - $start)] | max')
     printf '  Attempts      : %s · total %s ms · TTFT %s ms\n' "$attempts" "$elapsed" "$ttft"
-    jq -nc --arg kind "$probe" --argjson elapsed "$elapsed" --argjson attempts "$attempts" --argjson ttft "$ttft" \
+    jq -nc --argjson tokens "$tokens" --arg kind "$probe" --argjson elapsed "$elapsed" --argjson attempts "$attempts" --argjson ttft "$ttft" \
         --arg http "$http_code" --arg reason "$route_reason" --arg tier "$tier" --arg model "$model" --arg path "$1" \
         --arg seconds "$latency" --argjson code "$2" --arg status "${statuses[$2]}" --arg route "$route" --arg actual "$actual_route" \
-        '{code:$code,probe:$kind,tier:$tier,model:$model,path:$path,status:$status,
+        '{output_tokens:$tokens,code:$code,probe:$kind,tier:$tier,model:$model,path:$path,status:$status,
           total_ms:$elapsed,attempts:$attempts,ttft_ms:$ttft,
           http_status:(try ($http | tonumber | if . == 0 then null else . end) catch null),
           route_reason:($reason | select(length>0) // null),

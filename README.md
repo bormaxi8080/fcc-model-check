@@ -311,3 +311,8 @@ viewport widths before deploying only `docs/` from main to GitHub Pages.
 ## 1.13.0 · Check configured direct keys sequentially on one tier. Stop on rate limiting and never print credentials.
 - `--check-keys` — Check up to 16 keys on Haiku or one chosen tier
 - `--key-index` — Select a direct key starting at 1
+
+## 1.14.0 · Benchmark repeated probes with P95, median TTFT, wall time, paired FCC delta and reported output tokens per transfer second. Stop on AUTH or 429.
+- `--benchmark` — Repeat probes. Preview initial requests with --dry-run
+- `--runs` — Run 1–50 times, default 3
+- `--baseline` — Compare P95 to saved benchmark JSON

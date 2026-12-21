@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-21
+
+- Benchmark repeated probes with P95, median TTFT, wall time, paired FCC delta and reported output tokens per transfer second. Stop on AUTH or 429.
+
 ## [1.13.0] - 2026-12-21
 
 - Check configured direct keys sequentially on one tier. Stop on rate limiting and never print credentials.

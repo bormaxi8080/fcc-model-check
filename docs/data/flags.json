@@ -138,5 +138,20 @@
     "--key-index",
     "Select a direct key starting at 1",
     "Номер ключа для прямого запроса, начиная с 1"
+  ],
+  [
+    "--benchmark",
+    "Repeat probes. Preview initial requests with --dry-run",
+    "Повторить проверки. Оценить число запросов через --dry-run"
+  ],
+  [
+    "--runs",
+    "Run 1–50 times, default 3",
+    "От 1 до 50 повторов, по умолчанию 3"
+  ],
+  [
+    "--baseline",
+    "Compare P95 to saved benchmark JSON",
+    "Сравнить P95 с JSON прошлого замера"
   ]
 ]
