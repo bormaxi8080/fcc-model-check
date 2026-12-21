@@ -337,3 +337,5 @@ viewport widths before deploying only `docs/` from main to GitHub Pages.
 
 ## 1.19.0 · Choose a tier, probe or history export in a terminal. Confirm live requests after preview. Exports require a new file.
 - `--interactive` — Open the terminal menu
+
+## 1.20.0 · Explore ?view=dashboard with UTC dates, probe filters, paths, retry counts, hourly errors and selectable percentile, pass rate and TTFT charts.

@@ -130,6 +130,7 @@ python -m pip install python-dotenv</code></pre>
       <pre><code>./fcc-model-check.sh --strict --json &gt; report.json</code></pre>
       <pre><code>./fcc-model-check.sh --strict --history "$HOME/.fcc/checks.jsonl"</code></pre>
       <a href="#monitor"><span data-ru="Мониторинг и экспорт ↓">Monitoring and exports ↓</span></a>
+      <a id="dashboard-link" href="?view=dashboard" data-ru="Панель аналитики ↗">Analytics dashboard ↗</a>
       <div class="filebox">
         <label for="report-file"><span data-ru="Выберите JSON или JSONL · до 10 МиБ">Choose JSON or JSONL · up to 10 MiB</span></label>
         <input id="report-file" type="file" accept=".json,.jsonl,application/json">
@@ -147,6 +148,15 @@ python -m pip install python-dotenv</code></pre>
         </select></label>
         <label><span data-ru="Модель">Model</span><select id="model" class="os-field"></select></label>
         <label><span data-ru="Путь">Path</span><select id="path-filter" class="os-field"><option value="" data-ru="Все">All</option><option value="direct">NVIDIA</option><option value="fcc">FCC</option></select></label>
+        <label><span data-ru="Уровень">Tier</span><select id="tier-filter" class="os-field"></select></label>
+        <label><span data-ru="Проверка">Probe</span><select id="probe-filter" class="os-field"></select></label>
+        <label><span data-ru="Результат">Status</span><select id="status-filter" class="os-field"></select></label>
+        <label><span data-ru="С даты (UTC)">From (UTC)</span><input id="from" class="os-field" type="date"></label>
+        <label><span data-ru="По дату (UTC)">Through (UTC)</span><input id="through" class="os-field" type="date"></label>
+        <label><span data-ru="График">Chart</span><select id="measure" class="os-field">
+          <option value="mean">AVG · ms</option><option value="median">P50 · ms</option><option value="p95">P95 · ms</option>
+          <option value="p99">P99 · ms</option><option value="ttft">TTFT P50 · ms</option><option value="rate">PASS · %</option>
+        </select></label>
       </div>
       <div id="report"></div>
     </section>

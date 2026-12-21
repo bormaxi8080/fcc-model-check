@@ -89,12 +89,51 @@ function splitBy(rows, key) {
   }
   return Array.from(groups.entries());
 }
+const dashboard = params.get('view') === 'dashboard';
+$('dashboard-link').href = '?lang=' + (ru?'ru':'en') + (dashboard?'#viewer':'&view=dashboard');
+if (dashboard) {
+  document.body.classList.add('dashboard');
+  $('dashboard-link').textContent = tr('Back to guide','К руководству');
+  document.title = tr('Analytics','Аналитика')+' · FCC Model Check';
+  $('viewer').prepend(el('h1',document.title));
+  for (const a of document.querySelectorAll('header nav a, #viewer a[href^="#"]')) {
+    a.href = '?lang='+(ru?'ru':'en')+a.hash;
+  }
+}
+const percentile = (rows,key,p) => {
+  const values = rows.map(r=>r[key]).filter(Number.isFinite).sort((a,b)=>a-b);
+  return values[Math.ceil(values.length*p)-1] ?? null;
+};
+function measure(rows) {
+  const name = $('measure').value;
+  if (name === 'ttft') return percentile(rows,'ttft_ms',.5);
+  if (name === 'p99') return percentile(rows,'latency_ms',.99);
+  if (name === 'rate') return parseFloat(numbers(rows).pass);
+  return numbers(rows)[name];
+}
+function heatmap(reports) {
+  const cells = Array.from({length:7},()=>Array.from({length:24},()=>[0,0]));
+  for (const run of reports) {
+    const date = new Date(run.timestamp);
+    const slot = cells[(date.getUTCDay()+6)%7][date.getUTCHours()];
+    slot[0] += run.results.filter(r=>r.status!=='PASS').length;
+    slot[1] += run.results.length;
+  }
+  const days = tr('Mon Tue Wed Thu Fri Sat Sun','Пн Вт Ср Чт Пт Сб Вс').split(' ');
+  const grid = makeTable(tr('Non-PASS / samples by hour · UTC','Без PASS / всего по часам · UTC'),
+    ['UTC',...Array.from({length:24},(_,i)=>i)],cells.map((row,i)=>[days[i],...row.map(([bad,n])=>n?bad+'/'+n:null)]));
+  grid.querySelectorAll('tbody tr').forEach((row,i)=>cells[i].forEach(([bad,n],j)=>{
+    if (n) row.cells[j+1].className = bad?'hot':'cool';
+  }));
+  return grid;
+}
 function timeline(reports) {
+  const label = $('measure').selectedOptions[0].text;
   const chart = el('div',undefined,'chart');
   const times = reports.map(r => Date.parse(r.timestamp));
   const start = times[0], end = times[times.length-1];
   const bins = splitBy(reports, r => Math.floor(23*(Date.parse(r.timestamp)-start)/Math.max(1,end-start)));
-  const samples = bins.map(([slot,batch]) => ({slot, mean:numbers(batch.flatMap(r => r.results)).mean,
+  const samples = bins.map(([slot,batch]) => ({slot, mean:measure(batch.flatMap(r => r.results)),
     time:new Date(batch[0].timestamp).toISOString().slice(0,19).replace('T',' ')}));
   const maximum = Math.max(1,...samples.map(s => s.mean || 0));
   for (const sample of samples) {
@@ -103,18 +142,18 @@ function timeline(reports) {
     bar.style.gridRow = '1';
     bar.style.gridColumn = String(sample.slot+1);
     bar.style.height = Math.max(2,100*sample.mean/maximum)+'%';
-    bar.title = sample.time+' UTC · '+sample.mean+' ms';
+    bar.title = sample.time+' UTC · '+sample.mean+' '+label;
     chart.append(bar);
   }
   chart.setAttribute('role','img');
-  chart.setAttribute('aria-label',tr('Average latency per time interval','Средняя задержка за интервал'));
+  chart.setAttribute('aria-label',label);
   const panel = el('div');
-  panel.append(el('h3',tr('Latency over time · ms','Задержка по времени · мс')), chart);
+  panel.append(el('h3',label), chart);
   const labels = el('div',undefined,'scale');
-  labels.append(el('span',samples[0].time),el('span',tr('Scale · ','Шкала · ')+'0 – '+maximum+' ms'),el('span',samples[samples.length-1].time+' UTC'));
+  labels.append(el('span',samples[0].time),el('span',tr('Scale · ','Шкала · ')+'0 – '+maximum),el('span',samples[samples.length-1].time+' UTC'));
   const values = el('details');
   values.append(el('summary',tr('Show data','Показать значения')),
-    makeTable(tr('Average of final attempts','Среднее по последним попыткам'), ['UTC','ms'], samples.map(s=>[s.time,s.mean])));
+    makeTable(label, ['UTC',label], samples.map(s=>[s.time,s.mean])));
   panel.append(labels, values);
   return panel;
 }
@@ -122,9 +161,12 @@ function timeline(reports) {
 let historyRuns = [];
 function refreshHistory() {
   const hours = Number($('period').value);
-  const cutoff = hours ? Date.now() - hours*3600000 : -Infinity;
-  const reports = historyRuns.filter(r => Date.parse(r.timestamp)>=cutoff)
-    .map(r => ({...r,results:r.results.filter(row => (!$('model').value || row.model === $('model').value)
+  const cutoff = Math.max(hours ? Date.now()-hours*3600000 : -Infinity, Date.parse($('from').value)||-Infinity);
+  const end = $('through').value ? Date.parse($('through').value)+86400000 : Infinity;
+  const matches = (id,v) => !$(id).value || $(id).value===v;
+  const reports = historyRuns.filter(r => Date.parse(r.timestamp)>=cutoff && Date.parse(r.timestamp)<end)
+    .map(r => ({...r,results:r.results.filter(row => matches('tier-filter',row.tier) &&
+      matches('probe-filter',row.probe??r.probe) && matches('status-filter',row.status) && (!$('model').value || row.model === $('model').value)
       && (!$('path-filter').value || row.path === $('path-filter').value))})).filter(r => r.results.length);
   const panel = $('report');
   panel.replaceChildren();
@@ -144,7 +186,14 @@ function refreshHistory() {
   }
   panel.append(cards,el('p',tr('Pass rate is the share of sampled probes that passed. Timings use the last attempt.',
     'Доступность показана как доля успешных проверок. Время относится к последней попытке.')));
-  if (reports.length>1) panel.append(timeline(reports));
+  if (reports.length>1) panel.append(timeline(reports),heatmap(reports));
+  panel.append(makeTable(tr('Route performance','Показатели маршрутов'),
+    [tr('Path','Путь'),'N','PASS','P50','P95','P99','TTFT P50',tr('Retries','Повторы'),'MISMATCH'],
+    splitBy(rows,r=>r.path).map(([path,group])=>{
+      const n = numbers(group);
+      return [path,n.count,n.pass,n.median,n.p95,percentile(group,'latency_ms',.99),percentile(group,'ttft_ms',.5),
+        group.reduce((sum,r)=>sum+Math.max(0,(r.attempts??1)-1),0),group.filter(r=>r.route==='MISMATCH').length];
+    })));
   const grouped = splitBy(rows, r => JSON.stringify([r.model,r.tier,r.path,r.probe]));
   panel.append(makeTable(tr('Model comparison','Сравнение моделей'),
     [tr('Model','Модель'),tr('Tier','Уровень'),tr('Path','Путь'),tr('Probe','Тип'),'N','PASS','AVG (ms)','P50','P95','AUTH','429','MISMATCH'],
@@ -167,6 +216,10 @@ function showReports(reports,sample) {
   historyRuns = reports.sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
   const models = [...new Set(reports.flatMap(r=>r.results.map(row=>row.model)))];
   $('model').replaceChildren(new Option(tr('All models','Все модели'),''), ...models.filter(Boolean).map(m=>new Option(m,m)));
+  for (const [key,values] of [['tier',tierNames],['probe',types],['status',allowedStatus]]) {
+    $(key+'-filter').replaceChildren(new Option(tr('All','Все'),''),...values.map(x=>new Option(x,x)));
+  }
+  $('from').value = $('through').value = '';
   $('period').value = $('path-filter').value = '';
   $('filters').hidden = false;
   $('clear').disabled = false;

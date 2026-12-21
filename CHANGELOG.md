@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-21
+
+- Explore ?view=dashboard with UTC dates, probe filters, paths, retry counts, hourly errors and selectable percentile, pass rate and TTFT charts.
+
 ## [1.19.0] - 2026-12-21
 
 - Choose a tier, probe or history export in a terminal. Confirm live requests after preview. Exports require a new file.

@@ -101,3 +101,9 @@ caption{text-align:left;font-weight:700;margin-bottom:.8rem}
 .bar-value{border-radius:.25rem .25rem 0 0;background:var(--os-accent)}
 .scale{display:flex;justify-content:space-between;flex-wrap:wrap;margin:.6rem 0}
 #report .os-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))}
+
+.dashboard main>section:not(#viewer){display:none}
+.dashboard main{max-width:96rem}
+#filters input{min-width:0;width:100%;box-sizing:border-box}
+td.hot{background:color-mix(in srgb,currentColor 12%,transparent);font-weight:bold;border-bottom:3px solid currentColor}
+td.cool{border-bottom:3px solid var(--os-accent)}

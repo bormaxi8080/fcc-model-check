@@ -57,6 +57,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         page.wait_for_selector("#report .metrics strong")
         assert "MISMATCH" in page.inner_text("#report")
         assert page.locator(".bar-value").count() > 1
+        page.select_option("#measure","p99")
+        assert "P99" in page.inner_text("#report")
+        page.select_option("#tier-filter","OPUS")
+        assert page.locator(".metrics strong").first.inner_text()=="48"
+        page.select_option("#tier-filter","")
         page.select_option("#period", "24")
         page.select_option("#path-filter", "direct")
         assert page.locator("#report td.warn").count() == 0
