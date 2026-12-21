@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.4.10] - 2026-12-21
+
+- Use the OSINTech yellow Buy Me a Coffee badge and open the site link in a new tab.
+
 ## [1.4.9] - 2026-12-21
 
 - Add a Buy Me a Coffee button linking to OSINTech in the site header.

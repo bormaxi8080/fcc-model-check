@@ -1,5 +1,7 @@
 # fcc-model-check
 
+[![Buy Me a Coffee](docs/assets/brand/buy-me-a-coffee.svg)](https://buymeacoffee.com/osintech)
+
 [Interactive demo and reference](https://bormaxi8080.github.io/fcc-model-check/) · [Changelog](CHANGELOG.md)
 
 A read-only Bash health check for **Free Claude Code (FCC)** and **NVIDIA NIM**.

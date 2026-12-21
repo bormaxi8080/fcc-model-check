@@ -11,6 +11,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: python tools/check_coffee.py --site docs/index.html
       - run: python tools/site.py && git diff --exit-code docs/data
       - run: python -m pip install playwright
       - run: python -m playwright install chromium --only-shell

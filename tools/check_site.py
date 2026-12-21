@@ -29,6 +29,17 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         coffee = page.get_by_role("link", name="Buy Me a Coffee", exact=True)
         assert coffee.is_visible()
         assert coffee.get_attribute("href") == "https://buymeacoffee.com/osintech"
+        assert coffee.locator("img").evaluate("img => img.naturalWidth === 200")
+        original = page.url
+        destination = coffee.get_attribute("href")
+        page.context.route(destination, lambda route: route.fulfill(status=200, body="Support"))
+        with page.context.expect_page() as opened:
+            coffee.click()
+        support = opened.value
+        support.wait_for_url(destination)
+        assert support.evaluate("window.opener === null")
+        assert page.url == original
+        support.close()
         page.click("#theme")
         assert coffee.is_visible()
         assert page.get_attribute("body", "data-theme") == "light"

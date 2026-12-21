@@ -1,5 +1,10 @@
 [
   {
+    "version": "1.4.10",
+    "date": "2026-12-21",
+    "notes": "- Use the OSINTech yellow Buy Me a Coffee badge and open the site link in a new tab."
+  },
+  {
     "version": "1.4.9",
     "date": "2026-12-21",
     "notes": "- Add a Buy Me a Coffee button linking to OSINTech in the site header."
