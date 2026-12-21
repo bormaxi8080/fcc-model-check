@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.4.7] - 2026-12-21
+
+- Publish the tested documentation directory to GitHub Pages from main.
+
 ## [1.4.6] - 2026-12-21
 
 - Add social metadata, keyboard navigation and automated responsive browser checks.

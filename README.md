@@ -1,5 +1,7 @@
 # fcc-model-check
 
+[Interactive demo and reference](https://bormaxi8080.github.io/fcc-model-check/) · [Changelog](CHANGELOG.md)
+
 A read-only Bash health check for **Free Claude Code (FCC)** and **NVIDIA NIM**.
 For each configured tier, it tests both the upstream NVIDIA model and the
 Claude-compatible alias through FCC. It never changes the FCC configuration.
@@ -248,3 +250,11 @@ Each completed run appends a single UTC timestamped JSON report, including
 failed checks. New files are private (0600). Reports contain model identifiers,
 not prompts or raw response bodies. A history write error exits 1 even if
 the probe report itself indicates success.
+
+## Website maintenance
+
+The static site uses OSINTech 1.16.0 styles and approved brand assets. After
+updating the CLI version, CHANGELOG or README tables, run `python3 tools/site.py`
+and commit the resulting JSON. Preview with `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`.
+GitHub Actions checks the generated data and exercises the site at three
+viewport widths before deploying only `docs/` from main to GitHub Pages.
