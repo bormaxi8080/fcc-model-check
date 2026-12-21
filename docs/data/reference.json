@@ -37,7 +37,7 @@
   ],
   [
     "TEMPORARY",
-    "HTTP 500/502/503/504, or FCC 529. Retry policy — Yes."
+    "HTTP 500/502/503/504, FCC 529 or a direct NVIDIA 400 explicitly reporting a degraded function. Retry policy — Yes, except HTTP 400."
   ],
   [
     "ERROR",

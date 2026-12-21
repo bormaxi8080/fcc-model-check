@@ -1,5 +1,5 @@
 self.preCache = {
-  "version": "1.24.1",
+  "version": "1.24.2",
   "files": [
     "assets/brand/apple-touch-icon.png",
     "assets/brand/buy-me-a-coffee.svg",

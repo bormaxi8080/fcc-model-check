@@ -6,6 +6,11 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.24.2] - 2026-12-21
+
+- Recognize the explicit NVIDIA degraded-function HTTP 400 response as TEMPORARY without retrying it. Preserve hard failures for other direct HTTP 400 responses.
+- Explain the outage in the CLI and report viewer without exposing provider identifiers.
+
 ## [1.24.1] - 2026-12-21
 
 - Let Homebrew infer the version from the release URL to fix a redundant version declaration reported by brew audit.

@@ -155,7 +155,7 @@ UNVERIFIED route status. Do not use an unrelated local server's log as evidence.
 | EOL | HTTP 410; model retired on the endpoint | No |
 | 404 | Model, alias, or endpoint unavailable | No |
 | RATE-LIMIT | HTTP 429 | No |
-| TEMPORARY | HTTP 500/502/503/504, or FCC 529 | Yes |
+| TEMPORARY | HTTP 500/502/503/504, FCC 529 or a direct NVIDIA 400 explicitly reporting a degraded function | Yes, except HTTP 400 |
 | ERROR | Other errors, invalid response, or route mismatch | No |
 
 AUTH failures have a separate summary column. Check the selected NVIDIA key or

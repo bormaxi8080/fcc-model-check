@@ -7,6 +7,10 @@
     "Check FCC_TOKEN and the upstream credentials.",
     "Проверьте FCC_TOKEN и ключи провайдера."
   ],
+  "DEGRADED": [
+    "NVIDIA reports a degraded function. Retry later or choose another model.",
+    "NVIDIA сообщает о недоступности функции модели. Повторите позже или выберите другую модель."
+  ],
   "TEMPORARY": [
     "Compare both paths after a pause.",
     "После паузы сравните оба маршрута."

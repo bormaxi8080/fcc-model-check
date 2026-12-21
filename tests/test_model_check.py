@@ -126,6 +126,14 @@ class Handler(BaseHTTPRequestHandler):
                     body["content"][-1]["text"] = marker
         if status != 200:
             body = {"error": {"message": "Provider refused the request"}}
+        if mode in ("degraded","bad_request","unrelated_detail"):
+            status = 400
+            body = {"status":400,"detail":"Invalid parameter"}
+            message = "Function ID private-id: Degraded function cannot be invoked."
+            if mode == "degraded":
+                body["detail"] = message
+            elif mode == "unrelated_detail":
+                body["input"] = message
         if mode == "invalid_json":
             encoded = b"<html>not a completion</html>"
         elif mode == "error_in_200":
@@ -250,6 +258,20 @@ class ModelCheckTests(unittest.TestCase):
         result = self.run_check("eol", strict=False)
         self.assert_status(result, 1)
         self.assertEqual(result.stdout.count("HTTP 410 EOL"), 8)
+
+    def test_nim_degradation_is_temporary_only_for_specific_detail(self):
+        args = ("--direct-only","--tier","opus","--json","--explain","--lang","ru")
+        for mode, strict, expected in [("degraded", True, 2), ("degraded", False, 0),
+                                        ("bad_request", False, 1), ("unrelated_detail", True, 1)]:
+            with self.subTest(mode=mode, strict=strict):
+                result = self.run_check(mode, strict=strict, args=args)
+                self.assert_status(result, expected)
+                row = json.loads(result.stdout)["results"][0]
+                self.assertEqual(row["http_status"], 400)
+                self.assertEqual(row["attempts"], 1)
+                self.assertNotIn("private-id", result.stdout + result.stderr)
+                self.assertEqual(row["status"], "TEMPORARY" if mode == "degraded" else "ERROR")
+                self.assertEqual(row["diagnosis"]["code"], "DEGRADED" if mode == "degraded" else "ERROR")
 
     def test_temporary_failures_retry_and_only_fail_strict_mode(self):
         self.assert_status(self.run_check("temporary"), 2)

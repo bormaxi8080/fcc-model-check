@@ -3,8 +3,8 @@ class FccModelCheck < Formula
 
   desc "Check Free Claude Code routes and NVIDIA models"
   homepage "https://github.com/bormaxi8080/fcc-model-check"
-  url "https://github.com/bormaxi8080/fcc-model-check/releases/download/v1.24.1/fcc-model-check.sh"
-  sha256 "dc9d89af37df6558289e7d72eed7640ff63cdcc6f18edc2c282593eff4ac6bce"
+  url "https://github.com/bormaxi8080/fcc-model-check/releases/download/v1.24.2/fcc-model-check.sh"
+  sha256 "f3b978f852bca22d52c96705af125ad43e0b2ad0759610d7d641ca53a6e6c19a"
   license "MIT"
 
   depends_on "jq"

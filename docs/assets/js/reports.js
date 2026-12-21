@@ -57,7 +57,10 @@ function detailsFor(report) {
     tr('Last','Последний'),tr('Total','Всего'),'TTFT',tr('Attempts','Попытки'),tr('Expected','Ожидалось'),tr('Actual','Фактически')
   ], report.results.map(r => [r.tier,r.path,r.probe ?? report.probe,r.status,r.route,
     r.latency_ms,r.total_ms,r.ttft_ms,r.attempts,r.model,r.actual_route])));
-  const codes = new Set(report.results.flatMap(r=>[r.route,r.status==='AUTH' && r.path==='fcc'?'FCC-AUTH':r.status]));
+  const codes = new Set(report.results.flatMap(r=>{
+    if (r.path==='direct' && r.status==='TEMPORARY' && r.http_status===400) return ['DEGRADED'];
+    return [r.route,r.status==='AUTH' && r.path==='fcc'?'FCC-AUTH':r.status];
+  }));
   for (const code of codes) {
     const info = $('diag-'+code);
     if (info && code!=='PASS') panel.append(el('p',info.textContent));

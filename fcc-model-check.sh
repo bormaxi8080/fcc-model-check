@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.24.1'
+readonly VERSION='1.24.2'
 
 if [[ "$#" -eq 1 && "$1" == "--check-update" ]]; then
     latest=$(curl -q -fsS --max-time 12 https://api.github.com/repos/bormaxi8080/fcc-model-check/releases/latest | jq -er '.tag_name | select(type=="string")') || exit 1
@@ -107,6 +107,7 @@ def run(flags):
 advice = {
  "AUTH": ["Check the selected credential and endpoint.", "Проверьте выбранный ключ и адрес сервиса."],
  "FCC-AUTH": ["Check FCC_TOKEN and the upstream credentials.", "Проверьте FCC_TOKEN и ключи провайдера."],
+ "DEGRADED": ["NVIDIA reports a degraded function. Retry later or choose another model.", "NVIDIA сообщает о недоступности функции модели. Повторите позже или выберите другую модель."],
  "TEMPORARY": ["Compare both paths after a pause.", "После паузы сравните оба маршрута."],
  "RATE-LIMIT": ["Pause checks and review quota.", "Приостановите проверки и уточните квоту."],
  "404": ["Verify the endpoint and run --list-models.", "Проверьте адрес и запустите --list-models."],
@@ -446,6 +447,8 @@ for row in report["results"]:
     code = row["status"]
     if row["route"] == "MISMATCH" or (code == "PASS" and row["route"] == "UNVERIFIED"):
         code = row["route"]
+    elif code == "TEMPORARY" and row["path"] == "direct" and row["http_status"] == 400:
+        code = "DEGRADED"
     elif code == "AUTH" and row["path"] == "fcc":
         code = "FCC-AUTH"
     url = "https://bormaxi8080.github.io/fcc-model-check/?lang="+args.lang+"#diag-"+code
@@ -1417,6 +1420,16 @@ test_nvidia() {
             return "$RC_ERROR"
         fi
 
+        # NIM can report function degradation as a bad request. Do not
+        # retry a 400 or expose the provider's function identifier.
+        if [[ "$http_code" == 400 ]] && jq -es '
+            length == 1 and (.[0].detail | strings |
+                test("degraded function cannot be invoked[. ]*$"; "i"))
+        ' "$body" >/dev/null 2>&1; then
+            echo "  DIRECT NVIDIA : HTTP 400 TEMPORARY (degraded function)"
+            return "$RC_TEMPORARY"
+        fi
+
         if is_transient_nvidia_http "$http_code" &&
             [[ "$attempt" -lt "$RETRY_ATTEMPTS" ]]; then
 
@@ -2199,8 +2212,7 @@ fi
 
 if [[ "$direct_temporary" -gt 0 ]]; then
     echo "🟠 Direct NVIDIA temporary failures:"
-    echo "   NVIDIA returned a temporary HTTP/server or transport failure"
-    echo "   even after retries."
+    echo "   Temporary NVIDIA service or transport failure. Try again later."
     echo
 
     temporary_problem=1
