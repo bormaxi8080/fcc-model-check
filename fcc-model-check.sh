@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.0.0'
+readonly VERSION='1.0.1'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -122,6 +122,13 @@ get_env() {
     jq -r --arg key "$1" '.[$key] // ""' <<< "$config"
 }
 NVIDIA_NIM_API_KEY="$(get_env NVIDIA_NIM_API_KEY)"
+# curl reads the header from stdin. Keep credentials out of child environments.
+export -n NVIDIA_NIM_API_KEY FCC_TOKEN
+if [[ "$FCC_TOKEN" == *$'\r'* || "$FCC_TOKEN" == *$'\n'* ]]; then
+    echo "ERROR: Invalid FCC_TOKEN" >&2
+    exit 1
+fi
+export -n config
 
 tmp_dir="$(mktemp -d)" || exit 1
 trap 'rm -rf "$tmp_dir"' EXIT
@@ -367,13 +374,13 @@ test_nvidia() {
         : > "$body"
 
         http_code="$(
-            curl -sS \
+            curl -q -sS \
                 --connect-timeout "$DIRECT_CONNECT_TIMEOUT" \
                 --max-time "$DIRECT_MAX_TIME" \
                 -o "$body" \
                 -w "%{http_code}" \
                 "$NVIDIA_URL" \
-                -H "Authorization: Bearer $NVIDIA_NIM_API_KEY" \
+                -H @- <<< "Authorization: Bearer $NVIDIA_NIM_API_KEY" \
                 -H "Content-Type: application/json" \
                 -d "$payload"
         )"
@@ -591,14 +598,14 @@ probe_fcc_alias() {
         : > "$headers"
 
         http_code="$(
-            curl -sS \
+            curl -q -sS \
                 --connect-timeout "$FCC_CONNECT_TIMEOUT" \
                 --max-time "$FCC_MAX_TIME" \
                 -o "$body" \
                 -D "$headers" \
                 -w "%{http_code}" \
                 "$FCC_URL/v1/messages" \
-                -H "Authorization: Bearer $FCC_TOKEN" \
+                -H @- <<< "Authorization: Bearer $FCC_TOKEN" \
                 -H "Content-Type: application/json" \
                 -H "anthropic-version: 2023-06-01" \
                 -d "$payload"

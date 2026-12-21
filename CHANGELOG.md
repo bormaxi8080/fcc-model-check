@@ -6,6 +6,11 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-21
+
+- Keep bearer headers out of curl arguments, disable implicit curl configuration and reject multiline FCC tokens.
+- Run ShellCheck and local HTTP regression tests in GitHub Actions.
+
 ## [1.0.0] - 2026-12-21
 
 First versioned release, based on commit `484880e`.

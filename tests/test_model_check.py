@@ -256,6 +256,16 @@ class ModelCheckTests(unittest.TestCase):
                 self.assert_status(result, 1)
                 self.assertEqual(self.server.state["requests"], [])
 
+    def test_header_injection_is_rejected(self):
+        result = self.run_check(FCC_TOKEN="fake\nX-Extra: header")
+        self.assert_status(result, 1)
+        self.assertEqual(self.server.state["requests"], [])
+
+    def test_version_without_config(self):
+        result = subprocess.run(["bash", str(SCRIPT), "--version"], env={},
+                                capture_output=True, text=True, check=True)
+        self.assertRegex(result.stdout, r"^fcc-model-check \d+\.\d+\.\d+\n$")
+
     def test_help_does_not_require_a_config_file(self):
         result = subprocess.run(
             ["bash", str(SCRIPT), "--help"],

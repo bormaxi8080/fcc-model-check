@@ -13,7 +13,7 @@ Claude-compatible alias through FCC. It never changes the FCC configuration.
 
 ## Requirements and usage
 
-- Bash (including macOS Bash 3.2), `curl`, and `jq`
+- Bash (including macOS Bash 3.2), `curl` 7.55+ (header input from stdin), and `jq`
 - Python 3 with `python-dotenv` available to that interpreter
 - A running FCC server and an NVIDIA NIM key
 - FCC model mappings in `~/.fcc/.env`
