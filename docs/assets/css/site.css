@@ -55,3 +55,5 @@ details[open] summary::after{content:"−"}
   .terminal th:last-child{width:32%}
   #result p{min-height:0}
 }
+.os-kit .os-button.coffee{background:#ffdd00;color:var(--os-graphite);border-color:#806e00;font-weight:700}
+.coffee svg{flex:none}

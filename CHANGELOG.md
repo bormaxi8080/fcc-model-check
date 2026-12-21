@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.4.9] - 2026-12-21
+
+- Add a Buy Me a Coffee button linking to OSINTech in the site header.
+
 ## [1.4.8] - 2026-12-21
 
 - Restrict fragment checks to local links and test doubled text size.

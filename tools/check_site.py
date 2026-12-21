@@ -26,7 +26,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             assert f"Exit {code}" in page.inner_text("#result")
             assert page.locator("#result tbody tr").count() == 4
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        coffee = page.get_by_role("link", name="Buy Me a Coffee", exact=True)
+        assert coffee.is_visible()
+        assert coffee.get_attribute("href") == "https://buymeacoffee.com/osintech"
         page.click("#theme")
+        assert coffee.is_visible()
         assert page.get_attribute("body", "data-theme") == "light"
         page.fill("#search", "FCC_LOG")
         assert page.locator("#reference details:visible").count() > 0
