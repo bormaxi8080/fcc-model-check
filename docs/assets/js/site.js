@@ -50,26 +50,64 @@ for (const block of document.querySelectorAll('pre')) {
 }
 
 const form = $('command');
+for (const name of ['structured','system','conversation','unicode','parallel-tools','long-context']) {
+  form.elements.namedItem('probe').add(new Option(name,'--capability '+name));
+}
+$('setup').onchange = () => {
+  Array.from($('setup-steps').children).forEach((item,i)=>item.hidden=i!==$('setup').selectedIndex);
+};
+$('setup').onchange();
 let flagHelp = [];
 function build() {
   const inputs = form.elements;
+  const mode = inputs.namedItem('mode').value;
+  const watch = mode==='--watch', bench=mode==='--benchmark';
+  inputs.runs.disabled = !bench;
+  inputs.seconds.disabled = inputs.latency.disabled = !watch;
+  inputs['dry-run'].disabled = !!mode && !bench;
+  if (inputs['dry-run'].disabled) inputs['dry-run'].checked=false;
   const dry = inputs['dry-run'].checked;
   const path = inputs.namedItem('path').value;
-  for (const [name, disabled] of [['require-route', path === '--direct-only'], ['history', dry]]) {
+  for (const [name, disabled] of [['require-route', path === '--direct-only'], ['history', dry || (!!mode && !watch && mode!=='--explain')]]) {
     inputs[name].disabled = disabled;
     if (disabled) inputs[name].checked = false;
   }
   const data = new FormData(form);
   const tiers = data.getAll('tier');
   const args = [];
+  const profile = data.get('profile');
+  if (profile) args.push('--profile',profile);
+  if (mode) args.push(mode);
+  if (bench) args.push('--runs',data.get('runs'));
+  if (watch) {
+    args.push(data.get('seconds'));
+    if (data.get('latency')) args.push('--max-latency',data.get('latency'));
+  }
+  if (ru && ['--interactive','--explain','--troubleshoot'].includes(mode)) args.push('--lang','ru');
+  if ((profile && !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(profile)) || !form.checkValidity() ||
+      (bench && !data.get('runs')) || (watch && !data.get('seconds'))) {
+    $('output').textContent = '';
+    form.querySelector('.copy').disabled = true;
+    $('budget').textContent=tr('Check profile and numbers','Проверьте профиль и числа');
+    return;
+  }
+  if (['--interactive','--check-keys'].includes(mode)) {
+    if (mode==='--check-keys' && tiers.length===1) args.push('--tier',tiers[0]);
+    $('output').textContent = ['./fcc-model-check.sh',...args].join(' ');
+    $('budget').textContent = mode==='--interactive'?tr('Choose in terminal','Выбор в терминале'):
+      tr('One tier, up to 16 requests. Defaults to Haiku.','Один уровень, до 16 запросов. По умолчанию Haiku.');
+    form.querySelector('.copy').disabled=false;
+    $('explain').textContent='';
+    return;
+  }
   if (tiers.length < 4) args.push('--tier', tiers.join(','));
   if (path) args.push(path);
   if (data.get('probe')) args.push(data.get('probe'));
   for (const flag of ['strict','require-route','parallel','json','dry-run']) {
     if (data.has(flag)) args.push('--' + flag);
   }
-  if (data.has('history')) args.push('--history', '"$HOME/.fcc/checks.jsonl"');
-  const n = tiers.length * (path ? 1 : 2) * (data.get('probe') === '--all-probes' ? 3 : 1);
+  if (data.has('history')) args.push('--history', '"$HOME/.fcc/'+(profile?'profiles/'+profile+'/':'')+'checks.jsonl"');
+  const n = (bench ? Number(data.get('runs')) : 1) * tiers.length * (path ? 1 : 2) * (data.get('probe') === '--all-probes' ? 3 : 1);
   $('budget').textContent = !n ? tr('Select a tier.', 'Выберите уровень.') :
     (dry ? tr('Offline preview · ', 'Без сети · ') : '') + n + tr(' initial requests before retries', ' запросов без учёта повторов');
   $('output').textContent = n ? ['./fcc-model-check.sh', ...args].join(' ') : '';
@@ -77,7 +115,7 @@ function build() {
   $('explain').textContent = flagHelp.filter(([f]) => args.includes(f))
     .map(([f,en,r]) => f + ' — ' + tr(en,r)).join(' · ');
 }
-form.onchange = build;
+form.oninput = form.onchange = build;
 form.onsubmit = event => event.preventDefault();
 build();
 
@@ -94,6 +132,7 @@ Promise.all(['reference','reference.ru','flags'].map(loadData)).then(([items, tr
   for (const [title, description, russian] of items.concat(flags)) {
     const item = document.createElement('details');
     item.id = 'ref-' + title.toLowerCase().replace(/^--/,'').replaceAll(' ', '-');
+    if ($(item.id)) item.id='ref-option-'+item.id.slice(4);
     const label = document.createElement('summary');
     label.textContent = title;
     const text = document.createElement('p');
@@ -145,11 +184,32 @@ loadData('releases').then(entries => {
 }).catch(() => { $('releases').textContent = tr('See GitHub.', 'Смотрите GitHub.'); });
 
 loadData('advice').then(items => {
+  const fixes = {AUTH:'--direct-only --check-config','FCC-AUTH':'--fcc-only --doctor',
+    'RATE-LIMIT':'--dry-run',EOL:'--list-models','404':'--list-models',MISMATCH:'--fcc-only --doctor',
+    UNVERIFIED:'--doctor --require-route',INCONCLUSIVE:'--dry-run',SLOW:'--stats 24h'};
+  items.SLOW = ['Compare P95 and retries before repeating a live check.','Сравните P95 и повторы перед новым запросом.'];
+  const symptoms = {SLOW:tr('Slow requests','Медленные ответы'),TEMPORARY:tr('No response','Нет ответа'),
+    INCONCLUSIVE:tr('Empty or unexpected answer','Пустой или неожиданный ответ')};
   for (const [code,labels] of Object.entries(items)) {
     const line = document.createElement('p');
     line.id = 'diag-' + code;
     line.textContent = code + ' · ' + tr(...labels);
-    $('advice').append(line);
-    if (location.hash === '#' + line.id) line.scrollIntoView();
+    if (code!=='PASS') $('symptom').add(new Option(symptoms[code]||code,code));
+    $('diagnostic-list').append(line);
+    if (code!=='PASS') $('symptom').lastElementChild.dataset.fix=fixes[code]||'--doctor';
+    if (location.hash === '#' + line.id) {
+      $('symptom').value=code;
+      line.scrollIntoView();
+    }
   }
+  showSolution();
+
 });
+
+function showSolution(){
+  const code = $('symptom').value;
+  if (!code) return;
+  $('solution').textContent = $('diag-'+code).textContent;
+  $('remedy').textContent = './fcc-model-check.sh '+($('symptom').selectedOptions[0].dataset.fix||'--doctor');
+}
+$('symptom').onchange = showSolution;

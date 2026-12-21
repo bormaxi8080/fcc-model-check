@@ -341,3 +341,5 @@ viewport widths before deploying only `docs/` from main to GitHub Pages.
 ## 1.20.0 · Explore ?view=dashboard with UTC dates, probe filters, paths, retry counts, hourly errors and selectable percentile, pass rate and TTFT charts.
 
 ## 1.21.0 · Compare two complete local reports and inspect observed FCC routes. Record three Lighthouse runs and check their median.
+
+## 1.22.0 · Build benchmark and monitoring commands, select OS setup steps and use shared diagnostic advice for reports and symptoms.

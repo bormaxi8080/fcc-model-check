@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-21
+
+- Build benchmark and monitoring commands, select OS setup steps and use shared diagnostic advice for reports and symptoms.
+
 ## [1.21.0] - 2026-12-21
 
 - Compare two complete local reports and inspect observed FCC routes. Record three Lighthouse runs and check their median.

@@ -45,6 +45,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             assert f"Exit {code}" in page.inner_text("#result")
             assert page.locator("#result tbody tr").count() == 4
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        page.wait_for_selector("#diag-AUTH")
+        assert page.evaluate("new Set([...document.querySelectorAll('[id]')].map(e=>e.id)).size===document.querySelectorAll('[id]').length")
+        page.select_option("#symptom","SLOW")
+        assert "--stats" in page.inner_text("#remedy")
+        page.select_option("[name=mode]","--benchmark")
+        assert "--runs 3" in page.inner_text("#output")
+        page.select_option("[name=mode]","")
         page.wait_for_selector("#reference details")
         page.select_option("select[name=path]", "--direct-only")
         assert page.is_disabled("[name=require-route]")

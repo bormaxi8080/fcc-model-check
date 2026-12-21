@@ -80,7 +80,9 @@
       <div class="eyebrow">02 / <span data-ru="Быстрый старт">Quick start</span></div>
       <h2><span data-ru="Локальный запуск">Run locally</span></h2>
       <p><span data-ru="Понадобятся Bash 3.2+, curl 7.55+, jq и Python 3.9+. Откройте терминал и установите зависимости для своей ОС.">Use Bash 3.2+, curl 7.55+, jq and Python 3.9+. Open a terminal and install the prerequisites for your system.</span></p>
-      <div class="os-cards">
+      <label><span data-ru="Мастер установки">Setup assistant</span>
+        <select class="os-field" id="setup"><option>macOS</option><option>Debian / Ubuntu</option></select></label>
+      <div class="os-cards" id="setup-steps">
         <article><h3>macOS · Homebrew</h3><pre><code>brew install git jq python</code></pre></article>
         <article><h3>Linux · Debian / Ubuntu</h3><pre><code>sudo apt update
 sudo apt install git curl jq python3-venv</code></pre></article>
@@ -109,6 +111,16 @@ python -m pip install python-dotenv</code></pre>
         <div class="pair">
           <label><span data-ru="Маршрут">Path</span><select class="os-field" name="path"><option value="" data-ru="Оба пути">Both paths</option><option value="--direct-only" data-ru="Напрямую">Direct only</option><option value="--fcc-only" data-ru="Через FCC">FCC only</option></select></label>
           <label><span data-ru="Проверка">Probe</span><select class="os-field" name="probe"><option value="" data-ru="Текст">Text</option><option value="--stream" data-ru="Поток">Streaming</option><option value="--tools" data-ru="Инструменты">Tool calling</option><option value="--all-probes" data-ru="Все три">All three</option></select></label>
+        </div>
+        <div class="pair">
+          <label><span data-ru="Режим">Mode</span><select class="os-field" name="mode">
+            <option value="" data-ru="Проверка">Probe</option><option>--explain</option><option>--troubleshoot</option>
+            <option>--benchmark</option><option>--watch</option><option>--interactive</option><option>--check-keys</option>
+          </select></label>
+          <label><span data-ru="Профиль">Profile</span><input class="os-field" name="profile" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,63}" maxlength="64"></label>
+          <label><span data-ru="Повторы">Runs</span><input class="os-field" name="runs" type="number" min="1" max="50" value="3"></label>
+          <label><span data-ru="Интервал, с">Interval · s</span><input class="os-field" name="seconds" type="number" min="1" max="86400" value="300"></label>
+          <label><span data-ru="Лимит задержки, мс">Latency limit · ms</span><input class="os-field" name="latency" type="number" min="1" max="3600000"></label>
         </div>
         <fieldset><legend><span data-ru="Параметры">Options</span></legend>
         <label><input type="checkbox" name="strict" checked> <span data-ru="Строгий режим">Strict mode</span></label>
@@ -180,7 +192,9 @@ python -m pip install python-dotenv</code></pre>
     </section>
     <section id="diagnosis">
       <h2 data-ru="Диагностика">Diagnostics</h2>
-      <div id="advice"></div>
+      <label><span data-ru="Симптом или код">Symptom or code</span><select class="os-field" id="symptom"></select></label>
+      <p id="solution" role="status"></p><pre><code id="remedy"></code></pre>
+      <div id="diagnostic-list"></div>
     </section>
     <section id="guide">
       <div class="eyebrow">06 / <span data-ru="Справочник">Reference</span></div>
