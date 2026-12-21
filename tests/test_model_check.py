@@ -164,7 +164,7 @@ class ModelCheckTests(unittest.TestCase):
         )
         env.update(overrides)
         return subprocess.run(
-            ["bash", str(SCRIPT), *args] + (["--strict"] if strict else []),
+            [os.environ.get("TEST_BASH", "bash"), str(SCRIPT), *args] + (["--strict"] if strict else []),
             env=env, text=True, capture_output=True, timeout=30,
         )
 
@@ -279,7 +279,7 @@ class ModelCheckTests(unittest.TestCase):
         self.assertEqual(self.server.state["requests"], [])
 
     def test_version_without_config(self):
-        result = subprocess.run(["bash", str(SCRIPT), "--version"], env={},
+        result = subprocess.run([os.environ.get("TEST_BASH", "bash"), str(SCRIPT), "--version"], env={},
                                 capture_output=True, text=True, check=True)
         self.assertRegex(result.stdout, r"^fcc-model-check \d+\.\d+\.\d+\n$")
 
@@ -338,7 +338,7 @@ class ModelCheckTests(unittest.TestCase):
 
     def test_help_does_not_require_a_config_file(self):
         result = subprocess.run(
-            ["bash", str(SCRIPT), "--help"],
+            [os.environ.get("TEST_BASH", "bash"), str(SCRIPT), "--help"],
             env={**os.environ, "FCC_ENV": str(self.root / "missing.env")},
             text=True, capture_output=True, timeout=5,
         )

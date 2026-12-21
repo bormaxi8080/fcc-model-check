@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.4.10'
+readonly VERSION='1.4.11'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -187,28 +187,11 @@ normalize_text() {
 }
 
 print_json_error_compact() {
-    local body="$1"
-
-    if [[ -s "$body" ]]; then
-        jq -c '.' "$body" 2>/dev/null || cat "$body"
-    else
-        printf '(empty response body)'
-    fi
+    printf '(provider response withheld)'
 }
 
 print_fcc_error() {
-    local body="$1"
-
-    if [[ -s "$body" ]]; then
-        jq -r '
-            .error.message
-            // .detail
-            // .message
-            // .
-        ' "$body" 2>/dev/null || cat "$body"
-    else
-        printf '(empty response body)'
-    fi
+    print_json_error_compact
 }
 
 # Direct NVIDIA transient HTTP responses.
@@ -320,7 +303,7 @@ alias_auth=0
 print_response_diagnostics() {
     jq -r '
         "  Stop reason   : \(.stop_reason // .choices[0].finish_reason // "?")",
-        "  Usage         : \((.usage // {}) | tojson)",
+        "  Usage         : \((.usage // {}) | with_entries(select(.key | test("^(input|output|prompt|completion|total)_tokens$"))) | map_values(select(type == "number")) | tojson)",
         "  Content types : \([.content[]? | objects | .type] | join(", "))"
     ' "$1" 2>/dev/null
 }
@@ -328,7 +311,7 @@ print_response_diagnostics() {
 verify_fcc_route() {
     local headers="$1" expected="$2" request_id actual
     request_id="$(awk 'tolower($1) == "request-id:" || tolower($1) == "x-request-id:" {gsub("\r", "", $2); id=$2} END {print id}' "$headers")"
-    printf "  Request ID    : %s\n" "${request_id:-not supplied}"
+    if [[ -n "$request_id" ]]; then echo "  Request ID    : supplied"; fi
     actual="$("$PYTHON_BIN" - "$FCC_LOG" "$request_id" <<'PYROUTE'
 import json
 import sys
@@ -571,13 +554,9 @@ test_nvidia() {
                 echo "  DIRECT NVIDIA : HTTP 200 INVALID RESPONSE (expected chat completion JSON)"
                 return "$RC_ERROR"
             fi
-            local response_model
             local response_text
             local normalized
 
-            response_model="$(
-                jq -r '.model // "?"' "$body" 2>/dev/null
-            )"
 
             response_text="$(
                 jq -r '
@@ -592,9 +571,7 @@ test_nvidia() {
             printf "  DIRECT NVIDIA : ✅ HTTP 200\n"
             printf "  Transport     : ✅ HEALTHY\n"
             printf "  NVIDIA model  : %s\n" "$real_model"
-            printf "  Response model: %s\n" "$response_model"
             printf "  Expected      : %s\n" "$expected"
-            printf "  Response      : %s\n" "$response_text"
             print_response_diagnostics "$body"
 
             if [[ "$probe" == tools ]]; then
@@ -816,13 +793,9 @@ probe_fcc_alias() {
                 echo "  FCC ALIAS     : HTTP 200 INVALID RESPONSE (expected message JSON)"
                 return "$RC_ERROR"
             fi
-            local response_model
             local response_text
             local normalized
 
-            response_model="$(
-                jq -r '.model // "?"' "$body" 2>/dev/null
-            )"
 
             response_text="$(
                 jq -r '
@@ -850,9 +823,7 @@ probe_fcc_alias() {
             printf "  Transport     : ✅ HEALTHY\n"
             printf "  Alias         : %s\n" "$alias"
             printf "  Expected route: %s\n" "$expected_model"
-            printf "  Response model: %s\n" "$response_model"
             printf "  Expected      : %s\n" "$expected"
-            printf "  Response      : %s\n" "$response_text"
             print_response_diagnostics "$body"
 
             if ! verify_fcc_route "$headers" "$expected_model"; then
@@ -1049,7 +1020,6 @@ if (( json )); then exec >/dev/null; fi
 echo
 echo "FCC / NVIDIA MODEL HEALTH CHECK"
 echo "Date: $(date '+%Y-%m-%d %H:%M:%S %Z')"
-echo "FCC : $FCC_URL"
 echo "ENV : $FCC_ENV"
 echo "Retries: $RETRY_ATTEMPTS attempt(s), ${RETRY_DELAY}s delay"
 echo "Direct semantic probe: thinking disabled"

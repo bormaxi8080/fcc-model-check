@@ -1,17 +1,27 @@
 name: Checks
-on: [push, pull_request]
+on: [workflow_call]
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: python -m pip install python-dotenv
-      - run: shellcheck -S error fcc-model-check.sh
-      - run: python -B -m unittest discover -s tests -v
+      - run: python -m pip install python-dotenv jsonschema
+      - if: runner.os == 'Linux'
+        run: shellcheck -S warning fcc-model-check.sh
+      - run: /bin/bash --version && python -B -m unittest discover -s tests -v
+        env:
+          TEST_BASH: /bin/bash
       - run: python tools/site.py && git diff --exit-code docs/data
-      - run: node --check docs/assets/js/site.js && node --check docs/assets/js/demo.js
+      - run: for file in docs/assets/js/*.js; do node --check "$file"; done
+      - run: python tools/check_publication.py

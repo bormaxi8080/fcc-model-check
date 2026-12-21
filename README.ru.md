@@ -1,0 +1,24 @@
+# fcc-model-check
+
+[![Buy Me a Coffee](docs/assets/brand/buy-me-a-coffee.svg)](https://buymeacoffee.com/osintech)
+
+[English](README.md) · [Сайт](https://bormaxi8080.github.io/fcc-model-check/) · [История изменений](CHANGELOG.md)
+
+Скрипт проверяет модели NVIDIA NIM напрямую и через псевдонимы Free Claude Code. Он сверяет маршрут по событию `request.completed` с тем же идентификатором запроса в журнале FCC. Конфигурация остаётся без изменений.
+
+## Быстрый старт
+
+Нужны Bash 3.2+, curl 7.55+, jq и Python 3 с python-dotenv. Запустите FCC, укажите модели MODEL_FABLE, MODEL_OPUS, MODEL_SONNET, MODEL_HAIKU и ключ NVIDIA_NIM_API_KEY в ~/.fcc/.env. Прямые запросы расходуют квоту провайдера.
+
+```bash
+git clone https://github.com/bormaxi8080/fcc-model-check.git
+cd fcc-model-check
+python3 -m pip install python-dotenv
+./fcc-model-check.sh --tier opus --strict --require-route
+```
+
+`--fcc-only` отключает прямую проверку, `--direct-only` исключает FCC. Выберите `--stream` для потока SSE или `--tools` для имитации вызова инструмента. Скрипт не выполняет предложенные моделью действия. Для автоматизации используйте `--json`, `--parallel` и `--history "$HOME/.fcc/checks.jsonl"`.
+
+Код 1 означает ошибку настройки, отказ доступа, неверный маршрут или другую постоянную проблему. В строгом режиме код 2 означает временный сбой, лимит запросов или неубедительный ответ. В обычном режиме эти случаи допускают код 0. При отсутствии доказательств маршрута статус UNVERIFIED становится ошибкой только с `--require-route`.
+
+Не публикуйте ключи и журналы. Подробности в [справочнике](README.md) и [правилах безопасности](SECURITY.md).

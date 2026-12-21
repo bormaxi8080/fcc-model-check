@@ -1,0 +1,16 @@
+{
+  "brand": "OSINTech",
+  "version": "1.17.0",
+  "revision": "a2936264c7d26843c27a873ebd81ab2f2e41ae16",
+  "files": {
+    "docs/assets/brand/apple-touch-icon.png": "59c53e95993d1fa7288c2ca586aa77e86b90a79e3ccd1fb447b3a5f051ce3a15",
+    "docs/assets/brand/buy-me-a-coffee.svg": "f0f3759c11cd61db60f44665f8afcf3e5d84f1c879265a5dfe104c30917b6183",
+    "docs/assets/brand/favicon.png": "d9bcf6dc30d2c27196a09f0193058d13457fe20146e275486703453d7f86becd",
+    "docs/assets/brand/mark-on-dark.svg": "00f8ec3543e77d682e1f9bd13b195be466f3c806480d2532087b0df6b29ab2dd",
+    "docs/assets/brand/mark-on-light.svg": "eb62a85ce32e4f4151ab4197db1db9a906e59e9fb565c699d024f779ae207f65",
+    "docs/assets/brand/open-graph.png": "9ae922edf9df7839c219c85d8c5293dbe1b7c34e22aba65453fed78455e61288",
+    "docs/assets/css/components.css": "f37af34772a6e3af4c251cc850404e269525014a1ffb0ab844e99b93993a0c8a",
+    "docs/assets/css/responsive.css": "7c02cc68f2440f7fe49e5c5843b6e63b418a8e1eaf5b571a88d7c4a9e6b81763",
+    "docs/assets/css/tokens.css": "819788c17fb13cc7ea83c13e09834e3054da96aaac5e262f588b2a5df9507a13"
+  }
+}

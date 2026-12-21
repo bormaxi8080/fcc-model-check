@@ -76,3 +76,13 @@
 @media (forced-colors:active) {
   .os-kit select:not([multiple]) { appearance:auto; background-image:none }
 }
+
+/* The SVG supplies its own colors. Preserve the hit area on small screens. */
+.os-kit a.os-coffee {
+  display:inline-flex; align-items:center; justify-content:center;
+  max-width:100%; min-height:var(--os-touch); border-radius:9px;
+}
+.os-kit a.os-coffee img { display:block; width:170px; max-width:100%; height:auto; border-radius:8px }
+.os-kit a.os-coffee:focus-visible { outline:3px solid var(--os-accent); box-shadow:0 0 0 3px var(--os-bg) }
+.os-kit a.os-coffee img[src*="-graphite.svg"] { outline:1px solid #B6C8C8 }
+@media(hover:hover) { .os-kit a.os-coffee:hover img { filter:brightness(1.08) } }

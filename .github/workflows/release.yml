@@ -1,0 +1,25 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify version and package the standalone script
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "v$(bash fcc-model-check.sh --version | cut -d' ' -f2)" = "$GITHUB_REF_NAME"
+          python tools/check_publication.py
+          python tools/site.py
+          git diff --exit-code docs/data
+          jq -er '.[0].notes' docs/data/releases.json > "$RUNNER_TEMP/notes.md"
+          sha256sum fcc-model-check.sh > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "FCC Model Check $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" fcc-model-check.sh SHA256SUMS

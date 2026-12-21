@@ -6,6 +6,12 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.4.11] - 2026-12-21
+
+- Verify the CLI on macOS and Linux, check public assets against OSINTech 1.17.0 and scan tracked files before deployment.
+- Add Russian documentation, CodeQL, Dependabot, release notes and SHA-256 checksums. Align demo status names with the CLI.
+- Suppress raw provider bodies, answers and request identifiers in diagnostics.
+
 ## [1.4.10] - 2026-12-21
 
 - Use the OSINTech yellow Buy Me a Coffee badge and open the site link in a new tab.

@@ -1,5 +1,10 @@
 [
   {
+    "version": "1.4.11",
+    "date": "2026-12-21",
+    "notes": "- Verify the CLI on macOS and Linux, check public assets against OSINTech 1.17.0 and scan tracked files before deployment.\n- Add Russian documentation, CodeQL, Dependabot, release notes and SHA-256 checksums. Align demo status names with the CLI.\n- Suppress raw provider bodies, answers and request identifiers in diagnostics."
+  },
+  {
     "version": "1.4.10",
     "date": "2026-12-21",
     "notes": "- Use the OSINTech yellow Buy Me a Coffee badge and open the site link in a new tab."

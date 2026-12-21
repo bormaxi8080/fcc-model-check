@@ -55,6 +55,4 @@ details[open] summary::after{content:"−"}
   .terminal th:last-child{width:32%}
   #result p{min-height:0}
 }
-a.os-coffee{display:inline-flex;align-items:center;max-width:100%;min-height:var(--os-touch);border-radius:8px}
-a.os-coffee img{display:block;width:170px;max-width:100%;height:auto}
-@media(hover:hover){a.os-coffee:hover img{filter:brightness(1.08)}}
+.terminal table{table-layout:fixed;overflow-wrap:anywhere}

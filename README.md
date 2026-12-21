@@ -2,7 +2,7 @@
 
 [![Buy Me a Coffee](docs/assets/brand/buy-me-a-coffee.svg)](https://buymeacoffee.com/osintech)
 
-[Interactive demo and reference](https://bormaxi8080.github.io/fcc-model-check/) · [Changelog](CHANGELOG.md)
+[Русский](README.ru.md) · [Releases](https://github.com/bormaxi8080/fcc-model-check/releases/latest) · [Interactive demo and reference](https://bormaxi8080.github.io/fcc-model-check/) · [Changelog](CHANGELOG.md)
 
 A read-only Bash health check for **Free Claude Code (FCC)** and **NVIDIA NIM**.
 For each configured tier, it tests both the upstream NVIDIA model and the
@@ -208,9 +208,7 @@ They do not call external providers or edit the real FCC configuration.
 
 ## Security
 
-Never commit `~/.fcc/.env` or real API keys. Response bodies and short validation
-answers are diagnostic output; this utility should only be used for its synthetic
-health-check requests.
+Never commit `~/.fcc/.env` or real API keys. Raw error bodies and answer text are suppressed. Model names, paths and request identifiers may still be sensitive. Use only synthetic checks.
 
 ## License
 
@@ -255,7 +253,7 @@ the probe report itself indicates success.
 
 ## Website maintenance
 
-The static site uses OSINTech 1.16.0 styles and approved brand assets. After
+The static site uses OSINTech 1.17.0 styles and approved brand assets. After
 updating the CLI version, CHANGELOG or README tables, run `python3 tools/site.py`
 and commit the resulting JSON. Preview with `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`.
 GitHub Actions checks the generated data and exercises the site at three

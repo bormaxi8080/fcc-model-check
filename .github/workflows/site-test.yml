@@ -1,14 +1,20 @@
 name: Website checks and Pages
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  cli:
+    uses: ./.github/workflows/test.yml
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: python tools/check_coffee.py --site docs/index.html
@@ -21,7 +27,7 @@ jobs:
         with:
           path: docs
   deploy:
-    needs: browser
+    needs: [browser, cli]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
