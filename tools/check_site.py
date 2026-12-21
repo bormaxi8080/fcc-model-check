@@ -34,7 +34,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert page.locator("#reference details:visible").count() == 0
         page.fill("#search", "")
         assert page.locator("#reference details:visible").count() >= 31
-        assert page.evaluate("Array.from(document.links).filter(a=>a.hash).every(a=>document.querySelector(a.hash))")
+        missing = page.evaluate("""Array.from(document.links)
+            .filter(a => a.origin === location.origin && a.pathname === location.pathname && a.hash)
+            .map(a => a.hash.slice(1)).filter(id => !document.getElementById(id))""")
+        assert not missing, missing
+        page.evaluate("document.documentElement.style.fontSize = '200%'")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
         assert not errors, errors
         page.close()
     browser.close()

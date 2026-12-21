@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.4.8] - 2026-12-21
+
+- Restrict fragment checks to local links and test doubled text size.
+
 ## [1.4.7] - 2026-12-21
 
 - Publish the tested documentation directory to GitHub Pages from main.
