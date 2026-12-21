@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.11.2] - 2026-12-21
+
+- Check CLI and browser statistics, formatting, internal links, header rendering, Lighthouse and release downloads in CI.
+
 ## [1.11.1] - 2026-12-21
 
 - Update actions/upload-pages-artifact from v3 to v5 and actions/deploy-pages from v4 to v5 for GitHub Pages (PR #1).

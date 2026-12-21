@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.11.1'
+readonly VERSION='1.11.2'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -49,26 +49,44 @@ watch=""
 stats_window=""
 format=""
 compare=0
-while (( $# )); do
+while (($#)); do
     case "$1" in
         --watch)
             if [[ -n "$watch" || ! "${2:-}" =~ ^[1-9][0-9]{0,7}$ ]]; then
-                echo "ERROR: --watch needs positive seconds" >&2; exit 1
+                echo "ERROR: --watch needs positive seconds" >&2
+                exit 1
             fi
             watch_index=$((${#original[@]} - $#))
-            watch="$2"; shift ;;
+            watch="$2"
+            shift
+            ;;
         --stats)
             if [[ ! "${2:-}" =~ ^[1-9][0-9]{0,5}[hd]$ ]]; then
-                echo "ERROR: --stats needs a window such as 24h or 7d" >&2; exit 1
+                echo "ERROR: --stats needs a window such as 24h or 7d" >&2
+                exit 1
             fi
-            stats_window="$2"; shift ;;
+            stats_window="$2"
+            shift
+            ;;
         --compare) compare=1 ;;
         --export)
-            case "${2:-}" in csv|html|prometheus) format="$2"; shift ;;
-                *) echo "ERROR: choose csv, html or prometheus" >&2; exit 1 ;; esac ;;
-        --doctor|--check-config|--dry-run|--list-models)
-            if [[ -n "$inspection" ]]; then echo "Choose one inspection mode" >&2; exit 1; fi
-            inspection="$1" ;;
+            case "${2:-}" in csv | html | prometheus)
+                format="$2"
+                shift
+                ;;
+            *)
+                echo "ERROR: choose csv, html or prometheus" >&2
+                exit 1
+                ;;
+            esac
+            ;;
+        --doctor | --check-config | --dry-run | --list-models)
+            if [[ -n "$inspection" ]]; then
+                echo "Choose one inspection mode" >&2
+                exit 1
+            fi
+            inspection="$1"
+            ;;
         --strict) STRICT=1 ;;
         --history)
             shift
@@ -76,10 +94,15 @@ while (( $# )); do
                 echo "ERROR: --history needs a file path" >&2
                 exit 1
             fi
-            history_file="$1" ;;
-        --stream|--tools|--all-probes)
-            if [[ "$probe" != text ]]; then echo "ERROR: select one probe type" >&2; exit 1; fi
-            case "$1" in --stream) probe=stream ;; --tools) probe=tools ;; *) probe=all ;; esac ;;
+            history_file="$1"
+            ;;
+        --stream | --tools | --all-probes)
+            if [[ "$probe" != text ]]; then
+                echo "ERROR: select one probe type" >&2
+                exit 1
+            fi
+            case "$1" in --stream) probe=stream ;; --tools) probe=tools ;; *) probe=all ;; esac
+            ;;
         --parallel) parallel=1 ;;
         --require-route) require_route=1 ;;
         --json) json=1 ;;
@@ -87,40 +110,52 @@ while (( $# )); do
         --fcc-only) direct=0 ;;
         --tier)
             shift
-            (( $# )) || { echo "ERROR: missing tier" >&2; exit 1; }
+            (($#)) || {
+                echo "ERROR: missing tier" >&2
+                exit 1
+            }
             tier=$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')
             if [[ ! "$tier" =~ ^(FABLE|OPUS|SONNET|HAIKU)(,(FABLE|OPUS|SONNET|HAIKU))*$ ]]; then
-                echo "ERROR: expected comma-separated tiers" >&2; exit 1
+                echo "ERROR: expected comma-separated tiers" >&2
+                exit 1
             fi
-            IFS=, read -r -a tiers <<< "$tier"
+            IFS=, read -r -a tiers <<<"$tier"
             seen=","
             for selected in "${tiers[@]}"; do
-                if [[ "$seen" == *",$selected,"* ]]; then echo "Duplicate tier" >&2; exit 1; fi
+                if [[ "$seen" == *",$selected,"* ]]; then
+                    echo "Duplicate tier" >&2
+                    exit 1
+                fi
                 seen="$seen$selected,"
-            done ;;
-        --help|-h)
+            done
+            ;;
+        --help | -h)
             echo "Usage: $0 [--strict] [--json] [--stream | --tools | --all-probes] [--history FILE] [--parallel] [--require-route] [--tier NAME[,NAME...]] [--direct-only | --fcc-only] | --version"
             echo "Monitor: --watch SECONDS (repeat live probes until interrupted)"
             echo "Offline: [--stats 24h|7d | --compare] [--history FILE] [--json | --export csv|html|prometheus]"
             echo "Catalog: --list-models [--json]"
             echo "Inspection: --doctor (FCC reachability), --check-config or --dry-run (offline)"
             echo "Strict mode: exit 2 for temporary failures or inconclusive semantics."
-            exit 0 ;;
-        *) echo "ERROR: unknown argument: $1" >&2; exit 1 ;;
+            exit 0
+            ;;
+        *)
+            echo "ERROR: unknown argument: $1" >&2
+            exit 1
+            ;;
     esac
     shift
 done
-if (( !direct && !fcc )); then
+if ((!direct && !fcc)); then
     echo "ERROR: choose one probe mode" >&2
     exit 1
 fi
-if (( require_route && !fcc )); then
+if ((require_route && !fcc)); then
     echo "ERROR: --require-route needs the FCC path" >&2
     exit 1
 fi
 if [[ -n "$stats_window" || "$compare" == 1 || -n "$format" ]]; then
-    if [[ -n "$inspection" || -n "$watch" || ( -n "$stats_window" && "$compare" == 1 ) ||
-          ( -n "$format" && "$json" == 1 ) || "$probe" != text || "$parallel" == 1 || "$require_route" == 1 ]]; then
+    if [[ -n "$inspection" || -n "$watch" || (-n "$stats_window" && "$compare" == 1) ||
+        (-n "$format" && "$json" == 1) || "$probe" != text || "$parallel" == 1 || "$require_route" == 1 ]]; then
         echo "ERROR: choose one history operation and one output format without probe options." >&2
         exit 1
     fi
@@ -257,8 +292,11 @@ PYANALYZE
     exit $?
 fi
 if [[ -n "$watch" ]]; then
-    if [[ -n "$inspection" ]]; then echo "ERROR: watch requires live probes" >&2; exit 1; fi
-    unset "original[$watch_index]" "original[$((watch_index+1))]"
+    if [[ -n "$inspection" ]]; then
+        echo "ERROR: watch requires live probes" >&2
+        exit 1
+    fi
+    unset "original[$watch_index]" "original[$((watch_index + 1))]"
     trap 'exit 130' INT
     trap 'exit 143' TERM
     while true; do
@@ -280,7 +318,7 @@ if [[ "$inspection" == --doctor ]]; then
 fi
 # Keep setup diagnostics separate from machine-readable results.
 exec 3>&1
-if (( json )); then exec 1>&2; fi
+if ((json)); then exec 1>&2; fi
 
 if [[ ! -f "$FCC_ENV" ]]; then
     echo "ERROR: FCC env file not found: $FCC_ENV"
@@ -296,7 +334,6 @@ if ! command -v jq >/dev/null 2>&1; then
     echo "ERROR: jq is not installed."
     exit 1
 fi
-
 
 if [[ "$STRICT" != 0 && "$STRICT" != 1 ]]; then
     echo "ERROR: STRICT must be 0 or 1." >&2
@@ -323,7 +360,8 @@ fi
 
 # Do not source .env: it contains data, not trusted shell commands. dotenv handles
 # quoting/escaping; FCC stores credentials as a JSON array inside that value.
-config="$("$PYTHON_BIN" - "$FCC_ENV" "$direct" <<'PYCONFIG'
+config="$(
+    "$PYTHON_BIN" - "$FCC_ENV" "$direct" <<'PYCONFIG'
 import json
 import os
 import sys
@@ -356,40 +394,44 @@ PYCONFIG
 )" || exit 1
 
 get_env() {
-    jq -r --arg key "$1" '.[$key] // ""' <<< "$config"
+    jq -r --arg key "$1" '.[$key] // ""' <<<"$config"
 }
 NVIDIA_NIM_API_KEY="$(get_env NVIDIA_NIM_API_KEY)"
 # curl reads the header from stdin. Keep credentials out of child environments.
 export -n NVIDIA_NIM_API_KEY FCC_TOKEN
-if (( fcc )) && [[ "$FCC_TOKEN" == *$'\r'* || "$FCC_TOKEN" == *$'\n'* ]]; then
+if ((fcc)) && [[ "$FCC_TOKEN" == *$'\r'* || "$FCC_TOKEN" == *$'\n'* ]]; then
     echo "ERROR: Invalid FCC_TOKEN" >&2
     exit 1
 fi
 export -n config
 
 if [[ "$inspection" == --list-models ]]; then
-    if (( !direct )); then echo "Catalog requires direct access" >&2; exit 1; fi
+    if ((!direct)); then
+        echo "Catalog requires direct access" >&2
+        exit 1
+    fi
     catalog_url="${NVIDIA_MODELS_URL:-${NVIDIA_URL%/chat/completions}/models}"
     catalog=$(curl -q -fsS --connect-timeout "$DIRECT_CONNECT_TIMEOUT" --max-time "$DIRECT_MAX_TIME" \
-        -H @- "$catalog_url" <<< "Authorization: Bearer $NVIDIA_NIM_API_KEY") || exit 1
-    mappings=$(jq -c 'del(.NVIDIA_NIM_API_KEY)' <<< "$config") || exit 1
+        -H @- "$catalog_url" <<<"Authorization: Bearer $NVIDIA_NIM_API_KEY") || exit 1
+    mappings=$(jq -c 'del(.NVIDIA_NIM_API_KEY)' <<<"$config") || exit 1
     selected=$(printf '%s\n' "${tiers[@]}" | jq -Rn '[inputs]')
     result=$(jq -ce --argjson models "$mappings" --argjson selected "$selected" '
         if (.data | type) != "array" then error("Invalid catalog") else . end |
         [.data[] | .id | strings] | unique as $ids |
         {available:$ids, configured:[$selected[] as $tier |
           ($models["MODEL_"+$tier] | sub("^nvidia_nim/";"")) as $id |
-          {tier:$tier, model:$id, listed:($ids | index($id) != null)}]}' <<< "$catalog") || exit 1
-    if (( json )); then printf '%s\n' "$result" >&3
+          {tier:$tier, model:$id, listed:($ids | index($id) != null)}]}' <<<"$catalog") || exit 1
+    if ((json)); then
+        printf '%s\n' "$result" >&3
     else
-        jq -r '.available[], (.configured[] | [.tier, .model, (if .listed then "LISTED" else "NOT LISTED" end)] | @tsv)' <<< "$result"
+        jq -r '.available[], (.configured[] | [.tier, .model, (if .listed then "LISTED" else "NOT LISTED" end)] | @tsv)' <<<"$result"
     fi
-    jq -e 'all(.configured[]; .listed)' <<< "$result" >/dev/null || exit 1
+    jq -e 'all(.configured[]; .listed)' <<<"$result" >/dev/null || exit 1
     exit 0
 fi
 if [[ -n "$inspection" ]]; then
     # Configuration is passed through a private descriptor, never command arguments.
-    "$PYTHON_BIN" - "$inspection" "$direct" "$fcc" "$probe" "$json" "$require_route" "$FCC_LOG" "$FCC_URL" "${tiers[@]}" >&3 4<<< "$config" <<'PYINSPECT'
+    "$PYTHON_BIN" - "$inspection" "$direct" "$fcc" "$probe" "$json" "$require_route" "$FCC_LOG" "$FCC_URL" "${tiers[@]}" >&3 4<<<"$config" <<'PYINSPECT'
 import json, os, re, socket, sys
 from urllib.parse import urlsplit
 
@@ -451,9 +493,9 @@ print_line() {
 }
 
 normalize_text() {
-    printf '%s' "$1" \
-        | tr -d '\r' \
-        | sed \
+    printf '%s' "$1" |
+        tr -d '\r' |
+        sed \
             -e 's/^[[:space:]]*//' \
             -e 's/[[:space:]]*$//'
 }
@@ -469,7 +511,7 @@ print_fcc_error() {
 # Direct NVIDIA transient HTTP responses.
 is_transient_nvidia_http() {
     case "$1" in
-        500|502|503|504)
+        500 | 502 | 503 | 504)
             return 0
             ;;
         *)
@@ -481,7 +523,7 @@ is_transient_nvidia_http() {
 # FCC may map upstream temporary failures to HTTP 529.
 is_transient_fcc_http() {
     case "$1" in
-        500|502|503|504|529)
+        500 | 502 | 503 | 504 | 529)
             return 0
             ;;
         *)
@@ -502,7 +544,7 @@ is_transient_fcc_http() {
 # 56 = receive failure
 curl_is_temporary() {
     case "$1" in
-        6|7|18|28|35|52|55|56)
+        6 | 7 | 18 | 28 | 35 | 52 | 55 | 56)
             return 0
             ;;
         *)
@@ -584,7 +626,8 @@ verify_fcc_route() {
     local headers="$1" expected="$2" request_id actual
     request_id="$(awk 'tolower($1) == "request-id:" || tolower($1) == "x-request-id:" {gsub("\r", "", $2); id=$2} END {print id}' "$headers")"
     if [[ -n "$request_id" ]]; then echo "  Request ID    : supplied"; fi
-    actual="$("$PYTHON_BIN" - "$FCC_LOG" "$request_id" <<'PYROUTE'
+    actual="$(
+        "$PYTHON_BIN" - "$FCC_LOG" "$request_id" <<'PYROUTE'
 import json
 import sys
 import time
@@ -618,15 +661,18 @@ for attempt in range(5):
     if attempt < 4:
         time.sleep(0.1)
 PYROUTE
-)"
+    )"
     route_reason=""
-    if [[ "$actual" == '!'* ]]; then route_reason="${actual#!}"; actual=""; fi
+    if [[ "$actual" == '!'* ]]; then
+        route_reason="${actual#!}"
+        actual=""
+    fi
     actual_route="$actual"
     if [[ -z "$actual" ]]; then
         route=UNVERIFIED
         route_reason="${route_reason:-event_not_found}"
         echo "  Route         : UNVERIFIED ($route_reason)"
-        if (( require_route )); then return 1; fi
+        if ((require_route)); then return 1; fi
     elif [[ "$actual" == "$expected" ]]; then
         route=VERIFIED
         printf "  Actual route  : %s — VERIFIED\n" "$actual"
@@ -654,7 +700,8 @@ prepare_probe() {
                 else
                     .tools=[{name:"echo_marker",input_schema:$schema}] |
                     .tool_choice={type:"tool",name:"echo_marker"}
-                end' ;;
+                end'
+            ;;
     esac
 }
 
@@ -759,7 +806,8 @@ PYTIME
 retry_wait() {
     local pause="$RETRY_DELAY"
     if [[ -s "$headers" ]]; then
-        pause="$("$PYTHON_BIN" - "$headers" "$pause" <<'PYWAIT'
+        pause="$(
+            "$PYTHON_BIN" - "$headers" "$pause" <<'PYWAIT'
 import email.utils, sys, time
 delay = float(sys.argv[2])
 with open(sys.argv[1], encoding="latin1") as lines:
@@ -773,7 +821,7 @@ with open(sys.argv[1], encoding="latin1") as lines:
                 pass
 print(delay)
 PYWAIT
-)"
+        )"
     fi
     sleep "$pause"
 }
@@ -824,24 +872,24 @@ test_nvidia() {
     )"
 
     if [[ "$probe" != text ]]; then
-        payload="$(prepare_probe direct "$expected" <<< "$payload")" || return "$RC_ERROR"
+        payload="$(prepare_probe direct "$expected" <<<"$payload")" || return "$RC_ERROR"
     fi
 
     for ((attempt = 1; attempt <= RETRY_ATTEMPTS; attempt++)); do
-        : > "$body"
+        : >"$body"
 
         attempts=$((attempts + 1))
-        : > "$body.ttft"
-        : > "$headers"
+        : >"$body.ttft"
+        : >"$headers"
         http_code="$(
             transfer \
                 --connect-timeout "$DIRECT_CONNECT_TIMEOUT" \
                 --max-time "$DIRECT_MAX_TIME" \
                 -D "$headers" \
                 "$NVIDIA_URL" \
-                -H @- <<< "Authorization: Bearer $NVIDIA_NIM_API_KEY" \
+                -H @- \
                 -H "Content-Type: application/json" \
-                -d "$payload"
+                -d "$payload" <<<"Authorization: Bearer $NVIDIA_NIM_API_KEY"
         )"
 
         curl_exit=$?
@@ -880,7 +928,7 @@ test_nvidia() {
         fi
 
         if is_transient_nvidia_http "$http_code" &&
-           [[ "$attempt" -lt "$RETRY_ATTEMPTS" ]]; then
+            [[ "$attempt" -lt "$RETRY_ATTEMPTS" ]]; then
 
             printf "  DIRECT NVIDIA : 🟠 HTTP %s — retry %d/%d\n" \
                 "$http_code" \
@@ -906,7 +954,6 @@ test_nvidia() {
             fi
             local response_text
             local normalized
-
 
             response_text="$(
                 jq -r '
@@ -940,7 +987,7 @@ test_nvidia() {
             return "$RC_INCONCLUSIVE"
             ;;
 
-        401|403)
+        401 | 403)
             printf "  DIRECT NVIDIA : HTTP %s AUTH ERROR\n" "$http_code"
             echo "  Authentication: NVIDIA rejected the selected credential; this is not model EOL."
             printf "  Error         : "
@@ -982,7 +1029,7 @@ test_nvidia() {
             return "$RC_RATE_LIMIT"
             ;;
 
-        500|502|503|504)
+        500 | 502 | 503 | 504)
             printf "  DIRECT NVIDIA : 🟠 HTTP %s after %d attempt(s)\n" \
                 "$http_code" \
                 "$attempt"
@@ -1018,7 +1065,7 @@ test_fcc_alias() {
     probe_fcc_alias "$1" "$2" "$3" "$FCC_MAX_TOKENS"
     result=$?
     if [[ "$result" -eq "$RC_INCONCLUSIVE" && "$fcc_semantic_retry" -eq 1 &&
-          "$FCC_RETRY_MAX_TOKENS" -gt "$FCC_MAX_TOKENS" ]]; then
+        "$FCC_RETRY_MAX_TOKENS" -gt "$FCC_MAX_TOKENS" ]]; then
         printf "  FCC ALIAS     : retry empty/truncated answer with max_tokens=%s\n" "$FCC_RETRY_MAX_TOKENS"
         probe_fcc_alias "$1" "$2" "$3" "$FCC_RETRY_MAX_TOKENS"
         return $?
@@ -1061,24 +1108,24 @@ probe_fcc_alias() {
     )"
 
     if [[ "$probe" != text ]]; then
-        payload="$(prepare_probe fcc "$expected" <<< "$payload")" || return "$RC_ERROR"
+        payload="$(prepare_probe fcc "$expected" <<<"$payload")" || return "$RC_ERROR"
     fi
 
     for ((attempt = 1; attempt <= RETRY_ATTEMPTS; attempt++)); do
-        : > "$body"
+        : >"$body"
         attempts=$((attempts + 1))
-        : > "$body.ttft"
-        : > "$headers"
+        : >"$body.ttft"
+        : >"$headers"
         http_code="$(
             transfer \
                 --connect-timeout "$FCC_CONNECT_TIMEOUT" \
                 --max-time "$FCC_MAX_TIME" \
                 -D "$headers" \
                 "$FCC_URL/v1/messages" \
-                -H @- <<< "Authorization: Bearer $FCC_TOKEN" \
+                -H @- \
                 -H "Content-Type: application/json" \
                 -H "anthropic-version: 2023-06-01" \
-                -d "$payload"
+                -d "$payload" <<<"Authorization: Bearer $FCC_TOKEN"
         )"
 
         curl_exit=$?
@@ -1119,7 +1166,7 @@ probe_fcc_alias() {
         fi
 
         if is_transient_fcc_http "$http_code" &&
-           [[ "$attempt" -lt "$RETRY_ATTEMPTS" ]]; then
+            [[ "$attempt" -lt "$RETRY_ATTEMPTS" ]]; then
 
             printf "  FCC ALIAS     : 🟠 HTTP %s — retry %d/%d\n" \
                 "$http_code" \
@@ -1146,7 +1193,6 @@ probe_fcc_alias() {
             fi
             local response_text
             local normalized
-
 
             response_text="$(
                 jq -r '
@@ -1200,7 +1246,7 @@ probe_fcc_alias() {
             return "$RC_INCONCLUSIVE"
             ;;
 
-        401|403)
+        401 | 403)
             printf "  FCC ALIAS     : HTTP %s AUTH ERROR\n" "$http_code"
             echo "  Authentication: FCC/proxy or upstream credential was rejected; check the error below."
             printf "  Error         : "
@@ -1245,7 +1291,7 @@ probe_fcc_alias() {
             return "$RC_RATE_LIMIT"
             ;;
 
-        500|502|503|504|529)
+        500 | 502 | 503 | 504 | 529)
             printf "  FCC ALIAS     : 🟠 HTTP %s after %d attempt(s)\n" \
                 "$http_code" \
                 "$attempt"
@@ -1371,11 +1417,11 @@ record_probe() {
           route_reason:($reason | select(length>0) // null),
           latency_ms:(try ($seconds | tonumber * 1000 | round) catch null),
           route:($route | select(length>0) // null),actual_route:($actual | select(length>0) // null)}' \
-        >> "$tmp_dir/$tier.results" || exit 1
+        >>"$tmp_dir/$tier.results" || exit 1
 }
 
 run_start=$(jq -n "now * 1000 | floor")
-if (( json )); then exec >/dev/null; fi
+if ((json)); then exec >/dev/null; fi
 echo
 echo "FCC / NVIDIA MODEL HEALTH CHECK"
 echo "Date: $(date '+%Y-%m-%d %H:%M:%S %Z')"
@@ -1436,18 +1482,18 @@ run_single() {
     if [[ -z "${model:-}" ]]; then
         echo "  🔴 MODEL_${tier} is not configured."
 
-        if (( direct )); then record_probe direct "$RC_ERROR"; fi
-        if (( fcc )); then record_probe fcc "$RC_ERROR"; fi
+        if ((direct)); then record_probe direct "$RC_ERROR"; fi
+        if ((fcc)); then record_probe fcc "$RC_ERROR"; fi
         return 0
     fi
 
-    if (( direct )); then
+    if ((direct)); then
         begin_probe
         test_nvidia "$tier" "$model"
         record_probe direct "$?"
         echo
     fi
-    if (( fcc )); then
+    if ((fcc)); then
         begin_probe
         test_fcc_alias "$tier" "$alias" "$model"
         record_probe fcc "$?"
@@ -1455,17 +1501,17 @@ run_single() {
     fi
 }
 
-if (( parallel )); then
+if ((parallel)); then
     pids=()
     for tier in "${tiers[@]}"; do
-        run_tier "$tier" > "$tmp_dir/$tier.output" &
+        run_tier "$tier" >"$tmp_dir/$tier.output" &
         pids+=("$!")
     done
     failed=0
     for pid in "${pids[@]}"; do
         wait "$pid" || failed=1
     done
-    (( failed == 0 )) || exit 1
+    ((failed == 0)) || exit 1
 else
     for tier in "${tiers[@]}"; do
         run_tier "$tier"
@@ -1473,8 +1519,8 @@ else
 fi
 
 for tier in "${tiers[@]}"; do
-    if (( parallel )); then cat "$tmp_dir/$tier.output"; fi
-    cat "$tmp_dir/$tier.results" >> "$tmp_dir/all" || exit 1
+    if ((parallel)); then cat "$tmp_dir/$tier.output"; fi
+    cat "$tmp_dir/$tier.results" >>"$tmp_dir/all" || exit 1
     while read -r path result; do
         if [[ "$path" == direct ]]; then
             count_direct_result "$result"
@@ -1485,11 +1531,11 @@ for tier in "${tiers[@]}"; do
 done
 
 finish() {
-    if (( json )) || [[ -n "$history_file" ]]; then
+    if ((json)) || [[ -n "$history_file" ]]; then
         jq -cs --argjson start "$run_start" --arg probe "$probe" --arg version "$VERSION" --argjson exit_code "$1" \
             '{duration_ms:([0, ((now * 1000 | floor)-$start)]|max),version:$version, probe:$probe, timestamp:(now | todateiso8601), exit_code:$exit_code,
-              results:map(del(.code))}' "$tmp_dir/all" > "$tmp_dir/report" || exit 1
-        if (( json )); then cat "$tmp_dir/report" >&3 || exit 1; fi
+              results:map(del(.code))}' "$tmp_dir/all" >"$tmp_dir/report" || exit 1
+        if ((json)); then cat "$tmp_dir/report" >&3 || exit 1; fi
         if [[ -n "$history_file" ]]; then
             "$PYTHON_BIN" - "$history_file" "$tmp_dir/report" <<'PYHISTORY' || exit 1
 import fcntl
@@ -1700,7 +1746,7 @@ if [[ "$hard_fail" -eq 1 ]]; then
     finish 1
 fi
 
-if [[ "$STRICT" -eq 1 && ( "$temporary_problem" -eq 1 || "$semantic_note" -eq 1 ) ]]; then
+if [[ "$STRICT" -eq 1 && ("$temporary_problem" -eq 1 || "$semantic_note" -eq 1) ]]; then
     echo "STRICT CHECK FAILED: temporary failures or inconclusive semantic probes"
     finish 2
 fi

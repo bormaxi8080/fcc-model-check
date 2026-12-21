@@ -300,3 +300,5 @@ updating the CLI version, CHANGELOG or README tables, run `python3 tools/site.py
 and commit the resulting JSON. Preview with `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`.
 GitHub Actions checks the generated data and exercises the site at three
 viewport widths before deploying only `docs/` from main to GitHub Pages.
+
+## 1.11.2 · Check CLI and browser statistics, formatting, internal links, header rendering, Lighthouse and release downloads in CI.

@@ -2,6 +2,8 @@
 import json
 import os
 import sys
+import subprocess
+import tempfile
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -23,7 +25,20 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         page.goto(f"http://127.0.0.1:{server.server_port}/")
         page.wait_for_selector("#scenario:enabled")
         page.wait_for_selector("#releases details")
-        assert page.locator("#version").inner_text()
+        assert page.locator("#version").text_content() == "v" + json.loads((root/"docs/data/releases.json").read_text())[0]["version"]
+        for url in page.locator("a[href]").evaluate_all("nodes=>nodes.map(n=>n.getAttribute('href'))"):
+            if url.startswith("#") and len(url)>1:
+                assert page.evaluate("id=>!!document.getElementById(id)",url[1:]),url
+            elif ":" not in url and not url.startswith(("#","?","/")):
+                assert (root/"docs"/url.split("#")[0].split("?")[0]).exists(),url
+        # Check responsive geometry even when a container clips its contents.
+        for selector in ["header", "header img", "#viewer", "#builder"]:
+            for box in page.locator(selector).all():
+                rect = box.bounding_box()
+                if rect:
+                    assert rect["x"] >= -1 and rect["x"]+rect["width"] <= width+1, (selector, rect)
+        if os.environ.get("CI"):
+            page.locator("header").first.screenshot(path=f"visual/{engine}-{width}.png")
         assert page.locator("#scenario option").count() == 14
         for i, code in enumerate([1, 0, 1, 2, 1, 2, 0, 2, 1, 2, 2, 0, 1, 2]):
             page.select_option("#scenario", index=i)
@@ -49,6 +64,17 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert not page.locator("#report table").count()
         if width == 1440:
             fixture = page.evaluate("sampleReport()")
+            # Feed the same legacy observations to both statistics engines.
+            with tempfile.TemporaryDirectory() as tmp:
+                history = Path(tmp) / "history"
+                runs = [dict(fixture, results=[dict(fixture["results"][0], latency_ms=t,
+                         status="PASS" if i else "ERROR")]) for i,t in enumerate([None,0,1,8,17])]
+                history.write_text("".join(json.dumps(run)+"\n" for run in runs))
+                cli = json.loads(subprocess.check_output(["bash","fcc-model-check.sh","--stats","24h",
+                                 "--json","--history",str(history)]))["results"][0]
+                web = page.evaluate("runs=>numbers(runs.flatMap(r=>validate(r).results))",runs)
+                assert (web["median"],web["p95"],web["pass"],web["count"]) == (
+                    cli["median_ms"],cli["p95_ms"],f"{cli['pass_percent']:.1f}%",cli["samples"])
             fixture["results"][0]["model"] = "<img src=x onerror=alert(1)>"
             sent = []
             page.on("request", lambda req: sent.append(req.url))

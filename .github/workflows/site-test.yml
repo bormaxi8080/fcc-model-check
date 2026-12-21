@@ -27,6 +27,16 @@ jobs:
       - run: python -m playwright install --with-deps ${{ matrix.browser }}
       - run: npm install --ignore-scripts --no-audit --no-fund axe-core@4.10.3
       - run: python tools/check_site.py ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visual-${{ matrix.browser }}
+          path: visual/
+      - if: matrix.browser == 'chromium'
+        run: |
+          python -m http.server 8040 -d docs &
+          trap 'kill $!' EXIT
+          npx --yes lighthouse@12.8.2 http://localhost:8040/ --chrome-flags="--headless --no-sandbox" --only-categories=performance --output=json --output-path="$RUNNER_TEMP/lh.json"
+          jq -e '.categories.performance.score >= 0.70' "$RUNNER_TEMP/lh.json"
       - uses: actions/upload-pages-artifact@v5
         if: matrix.browser == 'chromium' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

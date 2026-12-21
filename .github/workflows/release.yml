@@ -23,3 +23,8 @@ jobs:
           jq -er '.[0].notes' docs/data/releases.json > "$RUNNER_TEMP/notes.md"
           sha256sum fcc-model-check.sh > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "FCC Model Check $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" fcc-model-check.sh SHA256SUMS
+          mkdir "$RUNNER_TEMP/download"
+          gh release download "$GITHUB_REF_NAME" --dir "$RUNNER_TEMP/download"
+          cd "$RUNNER_TEMP/download"
+          sha256sum -c SHA256SUMS
+          test "v$(bash fcc-model-check.sh --version | cut -d' ' -f2)" = "$GITHUB_REF_NAME"
