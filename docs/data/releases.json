@@ -1,0 +1,57 @@
+[
+  {
+    "version": "1.4.5",
+    "date": "2026-12-21",
+    "notes": "- Synchronize the website version and release history with the CLI and changelog."
+  },
+  {
+    "version": "1.4.4",
+    "date": "2026-12-21",
+    "notes": "- Add searchable troubleshooting, exit codes, configuration and copyable commands."
+  },
+  {
+    "version": "1.4.3",
+    "date": "2026-12-21",
+    "notes": "- Demonstrate six synthetic diagnostic scenarios in the interactive terminal."
+  },
+  {
+    "version": "1.4.2",
+    "date": "2026-12-21",
+    "notes": "- Add responsive navigation, local setup instructions and theme switching."
+  },
+  {
+    "version": "1.4.1",
+    "date": "2026-12-21",
+    "notes": "- Set up the Pages layout with verified OSINTech assets and design tokens."
+  },
+  {
+    "version": "1.4.0",
+    "date": "2026-12-21",
+    "notes": "- Check streamed text or a synthetic tool call on both paths. No tools are executed."
+  },
+  {
+    "version": "1.3.0",
+    "date": "2026-12-21",
+    "notes": "- Timestamp reports in UTC and append completed runs to an optional JSON Lines history file."
+  },
+  {
+    "version": "1.2.0",
+    "date": "2026-12-21",
+    "notes": "- Add optional tier concurrency, HTTP timings and mandatory FCC route verification."
+  },
+  {
+    "version": "1.1.0",
+    "date": "2026-12-21",
+    "notes": "- Select a tier or a single probe path. FCC-only checks no longer need a direct key.\n- Emit structured JSON with exit status and route evidence."
+  },
+  {
+    "version": "1.0.1",
+    "date": "2026-12-21",
+    "notes": "- Keep bearer headers out of curl arguments, disable implicit curl configuration and reject multiline FCC tokens.\n- Run ShellCheck and local HTTP regression tests in GitHub Actions."
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-12-21",
+    "notes": "First versioned release, based on commit `484880e`.\n\n### Added\n\n- Added `--version` to print the version without loading FCC settings or\n  contacting a provider.\n\n### Existing behavior\n\n- Check FABLE, OPUS, SONNET and HAIKU directly through NVIDIA NIM and\n  through their FCC aliases. Compare final text against an expected marker.\n- Read plain keys and JSON key arrays from dotenv or the environment.\n- Correlate FCC request IDs with log entries to detect unexpected routes.\n- Retry transient failures and optionally retry empty or truncated FCC\n  responses with a larger token budget.\n- Return exit code 1 for hard failures. In strict mode, return 2 for\n  remaining temporary, rate-limited or inconclusive results when there\n  are no hard failures."
+  }
+]

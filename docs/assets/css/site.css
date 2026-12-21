@@ -43,3 +43,4 @@ details[open] summary::after{content:"−"}
 #reference{margin-bottom:1.5rem}
 #start button{display:block;margin-left:auto}
 #start pre{margin-top:.5rem}
+#releases p{white-space:pre-line}

@@ -48,3 +48,18 @@ fetch('data/reference.json').then(response => response.json()).then(items => {
   };
   search.oninput();
 }).catch(() => { matches.textContent = 'Reference unavailable. Use the GitHub link below.'; });
+
+fetch('data/releases.json').then(response => response.json()).then(entries => {
+  document.querySelector('#version').textContent = 'v' + entries[0].version;
+  const releases = document.querySelector('#releases');
+  for (const entry of entries) {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = 'v' + entry.version + ' · ' + entry.date;
+    const notes = document.createElement('p');
+    notes.textContent = entry.notes.replace(/^### /gm, '').replace(/^- /gm, '• ').replaceAll(String.fromCharCode(96), '');
+    details.append(summary, notes);
+    details.open = entry === entries[0];
+    releases.append(details);
+  }
+}).catch(() => { document.querySelector('#releases').textContent = 'See the full history on GitHub.'; });

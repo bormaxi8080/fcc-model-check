@@ -25,3 +25,22 @@ for code, normal, strict in table("Exit"):
 for name, default, purpose in table("Variable"):
     reference.append([name, f"{purpose}. Default — {default}."])
 (data / "reference.json").write_text(json.dumps(reference, indent=2, ensure_ascii=False) + "\n")
+
+# Preserve the ordering of releases in the changelog. Ignore Unreleased.
+import re
+import subprocess
+
+version = subprocess.check_output(["bash", str(root / "fcc-model-check.sh"), "--version"],
+                                  text=True).strip().split()[-1]
+entries = []
+for section in (root / "CHANGELOG.md").read_text().split("\n## ")[1:]:
+    header, _, body = section.partition("\n")
+    if header == "[Unreleased]":
+        continue
+    match = re.fullmatch(r"\[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})", header)
+    if not match:
+        raise ValueError(header)
+    entries.append(dict(version=match[1], date=match[2], notes=body.strip()))
+if entries[0]["version"] != version:
+    raise ValueError("Script and changelog versions disagree")
+(data / "releases.json").write_text(json.dumps(entries, indent=2, ensure_ascii=False) + "\n")

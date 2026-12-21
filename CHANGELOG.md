@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.4.5] - 2026-12-21
+
+- Synchronize the website version and release history with the CLI and changelog.
+
 ## [1.4.4] - 2026-12-21
 
 - Add searchable troubleshooting, exit codes, configuration and copyable commands.
