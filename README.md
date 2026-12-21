@@ -4,6 +4,8 @@
 
 [Русский](README.ru.md) · [Releases](https://github.com/bormaxi8080/fcc-model-check/releases/latest) · [Interactive demo and reference](https://bormaxi8080.github.io/fcc-model-check/) · [Changelog](CHANGELOG.md)
 
+[Latency study and data](reports/2026-12-21/README.md) · [Research plan](ROADMAP.md) · [TODO](TODO.md)
+
 A read-only Bash health check for **Free Claude Code (FCC)** and **NVIDIA NIM**.
 For each configured tier, it tests both the upstream NVIDIA model and the
 Claude-compatible alias through FCC. It never changes the FCC configuration.

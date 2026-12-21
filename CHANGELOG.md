@@ -6,6 +6,8 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+- Document the isolated FCC latency study, publish timing-only datasets and record follow-up experiments in ROADMAP.md and TODO.md. No CLI or configuration changes.
+
 ## [1.24.2] - 2026-12-21
 
 - Recognize the explicit NVIDIA degraded-function HTTP 400 response as TEMPORARY without retrying it. Preserve hard failures for other direct HTTP 400 responses.
