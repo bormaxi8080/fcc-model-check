@@ -307,3 +307,7 @@ viewport widths before deploying only `docs/` from main to GitHub Pages.
 - `--explain` — Explain a live run
 - `--lang` — Select en or ru for probe summaries
 - `--troubleshoot` — Check config and connectivity before live probes
+
+## 1.13.0 · Check configured direct keys sequentially on one tier. Stop on rate limiting and never print credentials.
+- `--check-keys` — Check up to 16 keys on Haiku or one chosen tier
+- `--key-index` — Select a direct key starting at 1

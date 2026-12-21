@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-21
+
+- Check configured direct keys sequentially on one tier. Stop on rate limiting and never print credentials.
+
 ## [1.12.0] - 2026-12-21
 
 - Explain probe outcomes in English or Russian and identify schema 1.0 while accepting legacy reports.

@@ -287,6 +287,15 @@ class ModelCheckTests(unittest.TestCase):
         self.assert_status(result, 1)
         self.assertEqual(self.server.state["requests"], [])
 
+    def test_select_keys(self):
+        result = self.run_check(args=("--check-keys","--json"))
+        self.assert_status(result,0)
+        self.assertEqual(json.loads(result.stdout)["configured"],2)
+        self.assertNotIn("nvapi-",result.stdout+result.stderr)
+        self.assertEqual(self.server.state["requests"][1][1]["Authorization"],"Bearer nvapi-second")
+        self.assert_status(self.run_check(args=("--key-index","3")),1)
+        self.assertEqual(len(self.server.state["requests"]),2)
+
     def test_diagnostics(self):
         result = self.run_check("mismatch",args=("--tier","opus","--troubleshoot","--lang","ru","--json"))
         self.assert_status(result,1)

@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.12.0'
+readonly VERSION='1.13.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -38,7 +38,7 @@ FCC_MAX_TIME="${FCC_MAX_TIME:-180}"
 # Optional orchestration. Keep individual probes in the Bash engine below.
 for option in "$@"; do
     case "$option" in
-        --explain | --troubleshoot | --lang)
+        --check-keys | --explain | --troubleshoot | --lang)
             exec "$PYTHON_BIN" - "$BASH" "$0" "$@" <<'PYCONTROL'
 import argparse
 import json
@@ -51,6 +51,7 @@ parser = argparse.ArgumentParser(prog="fcc-model-check", allow_abbrev=False, add
 parser.add_argument("--lang", choices=["en","ru"], default="en")
 parser.add_argument("--explain", action="store_true")
 parser.add_argument("--troubleshoot", action="store_true")
+parser.add_argument("--check-keys", action="store_true")
 args, rest = parser.parse_known_args(argv)
 ru = args.lang == "ru"
 def tr(en, russian):
@@ -75,6 +76,40 @@ advice = {
 }
 
 machine = "--json" in rest
+if args.check_keys:
+    # One selected tier, one attempt per configured credential. Stop on quota.
+    keys_parser = argparse.ArgumentParser(allow_abbrev=False)
+    keys_parser.add_argument("--tier",default="haiku",type=str.lower,choices=["opus","sonnet","fable","haiku"])
+    for flag in ["--strict","--json","--direct-only"]:
+        keys_parser.add_argument(flag,action="store_true")
+    selected = keys_parser.parse_args(rest)
+    try:
+        from dotenv import dotenv_values
+        cfg = dotenv_values(os.getenv("FCC_ENV") or os.path.expanduser("~/.fcc/.env"))
+        raw = (os.getenv("NVIDIA_NIM_API_KEY") or cfg.get("NVIDIA_NIM_API_KEY") or "").strip()
+        keys = json.loads(raw) if raw.startswith("[") else [raw]
+        if not isinstance(keys,list) or not 1 <= len(keys) <= 16:
+            raise ValueError
+    except (ImportError,ValueError,OSError):
+        sys.exit("Expected 1–16 configured keys")
+    os.environ["RETRY_ATTEMPTS"] = "1"
+    rows = []
+    for index in range(1,len(keys)+1):
+        result = run(["--direct-only","--tier",selected.tier,"--key-index",str(index),"--json","--strict"])
+        if not result.stdout:
+            sys.exit("Check configuration with --check-config")
+        row = json.loads(result.stdout)["results"][0]
+        rows.append(dict(index=index,status=row["status"],latency_ms=row["latency_ms"]))
+        if row["status"] == "RATE-LIMIT":
+            break
+    if machine:
+        print(json.dumps(dict(configured=len(keys),results=rows)))
+    else:
+        for row in rows:
+            print("#"+str(row["index"]),row["status"],row["latency_ms"],"ms")
+        print(tr("Passed","Успешно"),sum(r["status"]=="PASS" for r in rows),"/",len(keys))
+    sys.exit(int(any(r["status"]!="PASS" for r in rows)))
+
 if any(x in rest for x in ("--watch","--stats","--compare","--export","--check-config","--doctor","--dry-run","--list-models","--help","-h")):
     parser.error(tr("Choose a single live check.","Выберите одиночную проверку модели."))
 if not machine:
@@ -112,6 +147,7 @@ PYCONTROL
     esac
 done
 
+key_index=1
 tiers=(FABLE OPUS SONNET HAIKU)
 direct=1
 fcc=1
@@ -164,6 +200,11 @@ while (($#)); do
             fi
             inspection="$1"
             ;;
+        --key-index)
+            [[ "${2:-}" =~ ^[1-9][0-9]{0,5}$ ]] || exit 1
+            key_index="$2"
+            shift
+            ;;
         --strict) STRICT=1 ;;
         --history)
             shift
@@ -208,6 +249,7 @@ while (($#)); do
             ;;
         --help | -h)
             echo "Usage: $0 [--strict] [--json] [--stream | --tools | --all-probes] [--history FILE] [--parallel] [--require-route] [--tier NAME[,NAME...]] [--direct-only | --fcc-only] | --version"
+            echo "Direct credentials: --key-index N | --check-keys [--tier NAME]"
             echo "Diagnostics: --explain | --troubleshoot [--lang en|ru]"
             echo "Monitor: --watch SECONDS (repeat live probes until interrupted)"
             echo "Offline: [--stats 24h|7d | --compare] [--history FILE] [--json | --export csv|html|prometheus]"
@@ -441,7 +483,7 @@ fi
 # Do not source .env: it contains data, not trusted shell commands. dotenv handles
 # quoting/escaping; FCC stores credentials as a JSON array inside that value.
 config="$(
-    "$PYTHON_BIN" - "$FCC_ENV" "$direct" <<'PYCONFIG'
+    "$PYTHON_BIN" - "$FCC_ENV" "$direct" "$key_index" <<'PYCONFIG'
 import json
 import os
 import sys
@@ -465,8 +507,10 @@ try:
     for value in result.values():
         if value.startswith(("nvapi-", "github_pat_")) or any(ord(c) < 32 for c in value):
             raise ValueError
-    # Match the default FCC numbered credential selection: key 1.
-    result["NVIDIA_NIM_API_KEY"] = keys[0].strip()
+    index = int(sys.argv[3])-1
+    if index >= len(keys):
+        sys.exit("ERROR: key index out of range")
+    result["NVIDIA_NIM_API_KEY"] = keys[index].strip()
     print(json.dumps(result))
 except (ValueError, OSError):
     sys.exit("ERROR: Cannot read FCC config or NVIDIA_NIM_API_KEY; expected a key or a non-empty JSON array of keys.")

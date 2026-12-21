@@ -128,5 +128,15 @@
     "--troubleshoot",
     "Check config and connectivity before live probes",
     "Проверить настройки и соединение перед запросами"
+  ],
+  [
+    "--check-keys",
+    "Check up to 16 keys on Haiku or one chosen tier",
+    "Проверить до 16 ключей на Haiku или выбранном уровне"
+  ],
+  [
+    "--key-index",
+    "Select a direct key starting at 1",
+    "Номер ключа для прямого запроса, начиная с 1"
   ]
 ]
