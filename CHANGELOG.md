@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-21
+
+- Choose a tier, probe or history export in a terminal. Confirm live requests after preview. Exports require a new file.
+
 ## [1.18.0] - 2026-12-21
 
 - Manage JSONL history offline. Preview with --dry-run. Changes save a private full backup beside the original. Schedule --rotate-mib periodically.

@@ -324,6 +324,10 @@ class ModelCheckTests(unittest.TestCase):
         self.assertEqual(Path(json.loads(result.stdout)["backup"]).read_bytes(),before)
         self.assertEqual(history.read_bytes(),b"")
 
+    def test_interactive_validation(self):
+        self.assert_status(self.run_check(args=("--interactive","--watch","1")),1)
+        self.assertFalse(self.server.state["requests"])
+
     def test_benchmark(self):
         flags = ("--benchmark","--tier","opus","--runs","2","--json")
         plan = self.run_check(args=flags+("--dry-run",))

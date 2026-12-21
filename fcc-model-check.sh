@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.18.0'
+readonly VERSION='1.19.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -56,7 +56,7 @@ FCC_MAX_TIME="${FCC_MAX_TIME:-180}"
 # Optional orchestration. Keep individual probes in the Bash engine below.
 for option in "$@"; do
     case "$option" in
-        --max-latency | --max-ttft | --notify | --alert-after | --history-info | --history-rotate | --history-prune | --rotate-mib | --benchmark | --runs | --baseline | --check-keys | --explain | --troubleshoot | --lang)
+        --max-latency | --max-ttft | --notify | --alert-after | --history-info | --history-rotate | --history-prune | --rotate-mib | --interactive | --benchmark | --runs | --baseline | --check-keys | --explain | --troubleshoot | --lang)
             exec "$PYTHON_BIN" - "$BASH" "$0" "$@" <<'PYCONTROL'
 import argparse
 import json
@@ -86,6 +86,7 @@ maintenance.add_argument("--history-info",action="store_true")
 maintenance.add_argument("--history-rotate",action="store_true")
 maintenance.add_argument("--history-prune")
 maintenance.add_argument("--rotate-mib",type=int)
+parser.add_argument("--interactive",action="store_true")
 args, rest = parser.parse_known_args(argv)
 ru = args.lang == "ru"
 def tr(en, russian):
@@ -244,6 +245,58 @@ if args.history_info or args.history_rotate or args.history_prune is not None or
     except (ValueError,TypeError,OSError,KeyError,AttributeError):
         sys.exit("Cannot safely process this history")
     sys.exit(0)
+
+if args.interactive:
+    if rest or args.benchmark or args.check_keys:
+        parser.error("Use --interactive on its own")
+    from pathlib import Path
+    default = os.getenv("FCC_HISTORY_DEFAULT") or os.path.expanduser("~/.fcc/checks.jsonl")
+    def choose(label,choices):
+        print(label,flush=True)
+        for i,item in enumerate(choices,1):
+            print(i,item)
+        while True:
+            answer = input("> ").strip()
+            if answer in [str(i) for i in range(1,len(choices)+1)]:
+                return choices[int(answer)-1]
+    try:
+        with open("/dev/tty") as tty:
+            sys.stdin = tty
+            action = choose(tr("Action","Действие"),["doctor","probe","stats","export","quit"])
+            if action=="quit":
+                sys.exit(0)
+            if action=="export":
+                fmt = choose(tr("Format","Формат"),["html","csv","prometheus"])
+                result = run(["--export",fmt,"--history",default])
+                if result.returncode:
+                    sys.exit(result.stderr)
+                dest = Path(input(tr("New file > ","Новый файл > "))).expanduser()
+                with os.fdopen(os.open(dest,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"w") as out:
+                    out.write(result.stdout)
+                print(dest)
+                sys.exit(0)
+            tier = choose(tr("Tier","Уровень"),["opus","sonnet","haiku","fable","all"])
+            flags = [] if tier=="all" else ["--tier",tier]
+            if action=="stats":
+                flags += ["--stats",choose(tr("Period","Период"),["24h","7d","30d"])]
+            elif action=="doctor":
+                flags += ["--doctor"]
+            else:
+                path = choose(tr("Path","Маршрут"),["direct","fcc","both"])
+                if path!="both":
+                    flags.append("--"+path+"-only")
+                kind = choose(tr("Probe","Проверка"),["text","stream","tools","all-probes","structured","system","conversation","unicode","parallel-tools","long-context"])
+                if kind!="text":
+                    flags += ["--"+kind] if kind in ("stream","tools","all-probes") else ["--capability",kind]
+                if subprocess.call([bash,script,*flags,"--dry-run"]):
+                    sys.exit(1)
+                if choose(tr("Use live quota?","Расходовать квоту?"),["no","yes"])!="yes":
+                    sys.exit(0)
+                if choose(tr("Save history?","Записать историю?"),["no","yes"])=="yes":
+                    flags += ["--history",default]
+            sys.exit(subprocess.call([bash,script,*flags]))
+    except (OSError,EOFError,KeyboardInterrupt):
+        sys.exit(tr("Check terminal or output path","Проверьте терминал и путь файла"))
 
 if args.benchmark:
     import math
@@ -501,6 +554,7 @@ while (($#)); do
             echo "Extended probe: --capability structured|system|conversation|unicode|parallel-tools|long-context"
             echo "Select files: --profile NAME (first option)"
             echo "Maintenance: --history-info | --history-rotate | --history-prune 90d | --rotate-mib N [--dry-run]"
+            echo "Terminal menu: --interactive [--lang ru]"
             echo "Diagnostics: --explain | --troubleshoot [--lang en|ru]"
             echo "Monitor: --watch SECONDS (repeat live probes until interrupted)"
             echo "Offline: [--stats 24h|7d | --compare] [--history FILE] [--json | --export csv|html|prometheus]"

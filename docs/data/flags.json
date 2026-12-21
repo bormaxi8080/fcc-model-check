@@ -203,5 +203,10 @@
     "--rotate-mib",
     "Rotate at a specified size",
     "Ротация по размеру в МиБ"
+  ],
+  [
+    "--interactive",
+    "Open the terminal menu",
+    "Открыть терминальное меню"
   ]
 ]

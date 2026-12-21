@@ -334,3 +334,6 @@ viewport widths before deploying only `docs/` from main to GitHub Pages.
 - `--history-rotate` — Archive all runs
 - `--history-prune` — Retain recent entries, e.g. 90d
 - `--rotate-mib` — Rotate at a specified size
+
+## 1.19.0 · Choose a tier, probe or history export in a terminal. Confirm live requests after preview. Exports require a new file.
+- `--interactive` — Open the terminal menu

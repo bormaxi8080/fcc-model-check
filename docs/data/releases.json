@@ -1,5 +1,10 @@
 [
   {
+    "version": "1.19.0",
+    "date": "2026-12-21",
+    "notes": "- Choose a tier, probe or history export in a terminal. Confirm live requests after preview. Exports require a new file."
+  },
+  {
     "version": "1.18.0",
     "date": "2026-12-21",
     "notes": "- Manage JSONL history offline. Preview with --dry-run. Changes save a private full backup beside the original. Schedule --rotate-mib periodically."
