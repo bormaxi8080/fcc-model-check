@@ -1,0 +1,17 @@
+name: Website checks
+on: [push, pull_request, workflow_call]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/site.py && git diff --exit-code docs/data
+      - run: python -m pip install playwright
+      - run: python -m playwright install chromium --only-shell
+      - run: python tools/check_site.py

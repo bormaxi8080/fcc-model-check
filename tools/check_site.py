@@ -1,0 +1,41 @@
+"""Run in CI against a temporary loopback server serving only the Pages directory."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+handler = partial(SimpleHTTPRequestHandler, directory=str(root / "docs"))
+with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever, daemon=True).start()
+    browser = pw.chromium.launch()
+    for width in [320, 768, 1440]:
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
+        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        page.wait_for_selector("#scenario:enabled")
+        page.wait_for_selector("#releases details")
+        assert page.locator("#version").inner_text()
+        assert page.locator("#scenario option").count() == 6
+        for i, code in enumerate([1, 0, 1, 2, 1, 2]):
+            page.select_option("#scenario", index=i)
+            assert f"Exit {code}" in page.inner_text("#result")
+            assert page.locator("#result tbody tr").count() == 4
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        page.click("#theme")
+        assert page.get_attribute("body", "data-theme") == "light"
+        page.fill("#search", "FCC_LOG")
+        assert page.locator("#reference details:visible").count() > 0
+        page.fill("#search", "no_such_config")
+        assert page.locator("#reference details:visible").count() == 0
+        page.fill("#search", "")
+        assert page.locator("#reference details:visible").count() >= 31
+        assert page.evaluate("Array.from(document.links).filter(a=>a.hash).every(a=>document.querySelector(a.hash))")
+        assert not errors, errors
+        page.close()
+    browser.close()
+    server.shutdown()

@@ -3,6 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Check NVIDIA NIM and Free Claude Code aliases from Bash. Detect fallback routes, compare latency and diagnose failed model requests.">
+  <link rel="canonical" href="https://bormaxi8080.github.io/fcc-model-check/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="FCC Model Check · OSINTech">
+  <meta property="og:description" content="Check both paths and see which model answered your request.">
+  <meta property="og:url" content="https://bormaxi8080.github.io/fcc-model-check/">
+  <meta property="og:image" content="https://bormaxi8080.github.io/fcc-model-check/assets/brand/open-graph.png">
+  <meta property="og:image:alt" content="OSINTech">
+  <meta name="twitter:card" content="summary_large_image">
   <title>FCC Model Check · OSINTech</title>
   <link rel="icon" href="assets/brand/favicon.png">
   <link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png">
@@ -15,6 +24,7 @@
   <script defer src="assets/js/demo.js"></script>
 </head>
 <body class="os-kit" data-theme="dark">
+  <a href="#main" class="skip">Skip to content</a>
   <header>
     <a class="os-brand" href="./"><img width="32" height="32" alt="" src="assets/brand/mark-on-dark.svg">OSINTech</a>
     <nav aria-label="Main">
@@ -25,19 +35,19 @@
       <button id="theme" class="os-button" type="button">Light theme</button>
     </nav>
   </header>
-  <main>
+  <main id="main">
     <section class="hero">
       <div>
         <div class="eyebrow">FCC MODEL CHECK <span id="version"></span> · MIT</div>
-        <h1>Know which model <em>actually answers.</em></h1>
+        <h1><span class="visually-hidden">FCC Model Check. </span>Know which model <em>actually answers.</em></h1>
         <p>Check NVIDIA NIM directly, test Free Claude Code aliases and verify the route behind each reply.</p>
         <nav aria-label="Get started">
           <a class="os-button os-primary" href="#start">Get started ↓</a>
           <a class="os-button" href="https://github.com/bormaxi8080/fcc-model-check">View on GitHub ↗</a>
         </nav>
       </div>
-      <div id="terminal" class="terminal">
-        <div class="bar">~/fcc-model-check <span>EXAMPLE</span></div>
+      <div id="terminal" class="terminal" role="region" aria-label="Interactive example with synthetic data">
+        <div class="bar">~/fcc-model-check <span>SIMULATION</span></div>
         <code><b>$</b> ./fcc-model-check.sh --strict</code>
         <div id="result" aria-live="polite">Loading synthetic examples…</div>
         <label for="scenario">Scenario</label>

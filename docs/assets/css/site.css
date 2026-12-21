@@ -44,3 +44,14 @@ details[open] summary::after{content:"−"}
 #start button{display:block;margin-left:auto}
 #start pre{margin-top:.5rem}
 #releases p{white-space:pre-line}
+.skip:not(:focus),.visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.skip:focus{display:inline-block;padding:1rem}
+@media(max-width:36rem){
+  header nav{gap:.3rem 1rem}
+  .hero{padding-block:2rem}
+  .hero h1{font-size:clamp(2.35rem,10vw,3.25rem)}
+  .terminal{padding:.85rem}
+  .terminal table{table-layout:fixed}
+  .terminal th:last-child{width:32%}
+  #result p{min-height:0}
+}

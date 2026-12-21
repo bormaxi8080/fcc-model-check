@@ -1,5 +1,10 @@
 [
   {
+    "version": "1.4.6",
+    "date": "2026-12-21",
+    "notes": "- Add social metadata, keyboard navigation and automated responsive browser checks."
+  },
+  {
     "version": "1.4.5",
     "date": "2026-12-21",
     "notes": "- Synchronize the website version and release history with the CLI and changelog."
