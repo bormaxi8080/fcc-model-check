@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.5.0'
+readonly VERSION='1.6.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -388,6 +388,7 @@ import time
 from pathlib import Path
 path, request_id = Path(sys.argv[1]), sys.argv[2]
 if not request_id or not path.is_file():
+    print("!missing_request_id" if not request_id else "!missing_log")
     sys.exit(0)
 # Only request-correlated, completed inference events are evidence. Response
 # .model may simply echo the alias. Poll briefly for asynchronous log writes.
@@ -409,15 +410,19 @@ for attempt in range(5):
             except (ValueError, AttributeError):
                 continue
     except OSError:
-        break
+        print("!unreadable_log")
+        sys.exit(0)
     if attempt < 4:
         time.sleep(0.1)
 PYROUTE
 )"
+    route_reason=""
+    if [[ "$actual" == '!'* ]]; then route_reason="${actual#!}"; actual=""; fi
     actual_route="$actual"
     if [[ -z "$actual" ]]; then
         route=UNVERIFIED
-        echo "  Route         : UNVERIFIED (no matching FCC log event)"
+        route_reason="${route_reason:-event_not_found}"
+        echo "  Route         : UNVERIFIED ($route_reason)"
         if (( require_route )); then return 1; fi
     elif [[ "$actual" == "$expected" ]]; then
         route=VERIFIED
@@ -511,16 +516,85 @@ check_tool() {
     return "$RC_INCONCLUSIVE"
 }
 
+# Keep curl's write-out separate from the SSE body. Observe only nonempty
+# text deltas, not the time to headers, role events or thinking blocks.
+transfer() {
+    if [[ "$probe" != stream ]]; then
+        curl -q -sS -o "$body" -w "%{http_code} %{time_total}" "$@"
+        return $?
+    fi
+    "$PYTHON_BIN" - "$body" "$@" 4<&0 <<'PYTIME'
+import json, subprocess, sys, time
+from pathlib import Path
+body = Path(sys.argv[1])
+start = time.monotonic()
+first = None
+cmd = ["curl", "-q", "-sS", "-N", "-w", "\n%{http_code} %{time_total}", *sys.argv[2:]]
+with subprocess.Popen(cmd, stdin=4, stdout=subprocess.PIPE) as proc, body.open("wb") as dest:
+    for line in proc.stdout:
+        if line.startswith(b"data:") and first is None:
+            try:
+                event = json.loads(line[5:])
+                delta = event.get("delta", {})
+                if (delta.get("type") == "text_delta" and delta.get("text")) or any(
+                    c.get("index", 0) == 0 and c.get("delta", {}).get("content")
+                    for c in event.get("choices", [])
+                ):
+                    first = round(1000 * (time.monotonic() - start))
+            except (ValueError, TypeError, AttributeError):
+                pass  # read_stream validates the full response later
+        if line.endswith(b"\n"):
+            dest.write(line)
+        else:
+            print(line.decode("ascii", "replace"))
+if first is not None:
+    Path(str(body) + ".ttft").write_text(str(first))
+sys.exit(proc.returncode)
+PYTIME
+}
+
+retry_wait() {
+    local pause="$RETRY_DELAY"
+    if [[ -s "$headers" ]]; then
+        pause="$("$PYTHON_BIN" - "$headers" "$pause" <<'PYWAIT'
+import email.utils, sys, time
+delay = float(sys.argv[2])
+with open(sys.argv[1], encoding="latin1") as lines:
+    for line in lines:
+        if line.lower().startswith("retry-after:"):
+            val = line.split(":", 1)[1].strip()
+            try:
+                secs = int(val) if val.isdigit() else email.utils.parsedate_to_datetime(val).timestamp() - time.time()
+                delay = max(delay, min(60, secs))
+            except (TypeError, ValueError, OverflowError, OSError):
+                pass
+print(delay)
+PYWAIT
+)"
+    fi
+    sleep "$pause"
+}
+
+begin_probe() {
+    started=$(jq -n 'now * 1000 | floor')
+    attempts=0
+    latency=""
+    http_code=""
+    ttft=null
+    route_reason=""
+}
+
 test_nvidia() {
     local tier="$1"
     local fcc_model="$2"
 
     local real_model="${fcc_model#nvidia_nim/}"
+    local headers="$tmp_dir/nvidia-$tier.headers"
     local body="$tmp_dir/nvidia-${tier}.json"
     local expected="${tier}_DIRECT_OK"
 
     local payload
-    local http_code=""
+    http_code=""
     local curl_exit=0
     local attempt
 
@@ -553,12 +627,14 @@ test_nvidia() {
     for ((attempt = 1; attempt <= RETRY_ATTEMPTS; attempt++)); do
         : > "$body"
 
+        attempts=$((attempts + 1))
+        : > "$body.ttft"
+        : > "$headers"
         http_code="$(
-            curl -q -sS \
+            transfer \
                 --connect-timeout "$DIRECT_CONNECT_TIMEOUT" \
                 --max-time "$DIRECT_MAX_TIME" \
-                -o "$body" \
-                -w "%{http_code} %{time_total}" \
+                -D "$headers" \
                 "$NVIDIA_URL" \
                 -H @- <<< "Authorization: Bearer $NVIDIA_NIM_API_KEY" \
                 -H "Content-Type: application/json" \
@@ -566,6 +642,8 @@ test_nvidia() {
         )"
 
         curl_exit=$?
+        ttft=null
+        if [[ -s "$body.ttft" ]]; then ttft=$(cat "$body.ttft"); fi
         latency="${http_code#* }"
         http_code="${http_code%% *}"
         printf '  HTTP time     : %s s\n' "$latency"
@@ -578,7 +656,7 @@ test_nvidia() {
                         "$attempt" \
                         "$RETRY_ATTEMPTS"
 
-                    sleep "$RETRY_DELAY"
+                    retry_wait
                     continue
                 fi
 
@@ -606,7 +684,7 @@ test_nvidia() {
                 "$attempt" \
                 "$RETRY_ATTEMPTS"
 
-            sleep "$RETRY_DELAY"
+            retry_wait
             continue
         fi
 
@@ -758,7 +836,7 @@ probe_fcc_alias() {
     local expected="${tier}_ALIAS_OK"
 
     local payload
-    local http_code=""
+    http_code=""
     local curl_exit=0
     local attempt
 
@@ -785,15 +863,14 @@ probe_fcc_alias() {
 
     for ((attempt = 1; attempt <= RETRY_ATTEMPTS; attempt++)); do
         : > "$body"
+        attempts=$((attempts + 1))
+        : > "$body.ttft"
         : > "$headers"
-
         http_code="$(
-            curl -q -sS \
+            transfer \
                 --connect-timeout "$FCC_CONNECT_TIMEOUT" \
                 --max-time "$FCC_MAX_TIME" \
-                -o "$body" \
                 -D "$headers" \
-                -w "%{http_code} %{time_total}" \
                 "$FCC_URL/v1/messages" \
                 -H @- <<< "Authorization: Bearer $FCC_TOKEN" \
                 -H "Content-Type: application/json" \
@@ -802,6 +879,8 @@ probe_fcc_alias() {
         )"
 
         curl_exit=$?
+        ttft=null
+        if [[ -s "$body.ttft" ]]; then ttft=$(cat "$body.ttft"); fi
         latency="${http_code#* }"
         http_code="${http_code%% *}"
         printf '  HTTP time     : %s s\n' "$latency"
@@ -814,7 +893,7 @@ probe_fcc_alias() {
                         "$attempt" \
                         "$RETRY_ATTEMPTS"
 
-                    sleep "$RETRY_DELAY"
+                    retry_wait
                     continue
                 fi
 
@@ -844,7 +923,7 @@ probe_fcc_alias() {
                 "$attempt" \
                 "$RETRY_ATTEMPTS"
 
-            sleep "$RETRY_DELAY"
+            retry_wait
             continue
         fi
 
@@ -1077,14 +1156,22 @@ count_alias_result() {
 
 statuses=(PASS 404 RATE-LIMIT ERROR INCONCLUSIVE EOL TEMPORARY AUTH)
 record_probe() {
-    jq -nc --arg tier "$tier" --arg model "$model" --arg path "$1" \
+    local elapsed
+    elapsed=$(jq -n --argjson start "$started" '[0, ((now * 1000 | floor) - $start)] | max')
+    printf '  Attempts      : %s · total %s ms · TTFT %s ms\n' "$attempts" "$elapsed" "$ttft"
+    jq -nc --argjson elapsed "$elapsed" --argjson attempts "$attempts" --argjson ttft "$ttft" \
+        --arg http "$http_code" --arg reason "$route_reason" --arg tier "$tier" --arg model "$model" --arg path "$1" \
         --arg seconds "$latency" --argjson code "$2" --arg status "${statuses[$2]}" --arg route "$route" --arg actual "$actual_route" \
         '{code:$code,tier:$tier,model:$model,path:$path,status:$status,
+          total_ms:$elapsed,attempts:$attempts,ttft_ms:$ttft,
+          http_status:(try ($http | tonumber | if . == 0 then null else . end) catch null),
+          route_reason:($reason | select(length>0) // null),
           latency_ms:(try ($seconds | tonumber * 1000 | round) catch null),
           route:($route | select(length>0) // null),actual_route:($actual | select(length>0) // null)}' \
         >> "$tmp_dir/$tier.results" || exit 1
 }
 
+run_start=$(jq -n "now * 1000 | floor")
 if (( json )); then exec >/dev/null; fi
 echo
 echo "FCC / NVIDIA MODEL HEALTH CHECK"
@@ -1103,6 +1190,8 @@ echo
 # -----------------------------------------------------------------------------
 
 run_tier() {
+    local attempts=0 started=0 ttft=null http_code="" route_reason=""
+    begin_probe
     local tier="$1" route="" actual_route="" latency=""
     case "$tier" in
         FABLE)
@@ -1138,11 +1227,13 @@ run_tier() {
     fi
 
     if (( direct )); then
+        begin_probe
         test_nvidia "$tier" "$model"
         record_probe direct "$?"
         echo
     fi
     if (( fcc )); then
+        begin_probe
         test_fcc_alias "$tier" "$alias" "$model"
         record_probe fcc "$?"
         echo
@@ -1180,8 +1271,8 @@ done
 
 finish() {
     if (( json )) || [[ -n "$history_file" ]]; then
-        jq -cs --arg probe "$probe" --arg version "$VERSION" --argjson exit_code "$1" \
-            '{version:$version, probe:$probe, timestamp:(now | todateiso8601), exit_code:$exit_code,
+        jq -cs --argjson start "$run_start" --arg probe "$probe" --arg version "$VERSION" --argjson exit_code "$1" \
+            '{duration_ms:([0, ((now * 1000 | floor)-$start)]|max),version:$version, probe:$probe, timestamp:(now | todateiso8601), exit_code:$exit_code,
               results:map(del(.code))}' "$tmp_dir/all" > "$tmp_dir/report" || exit 1
         if (( json )); then cat "$tmp_dir/report" >&3 || exit 1; fi
         if [[ -n "$history_file" ]]; then

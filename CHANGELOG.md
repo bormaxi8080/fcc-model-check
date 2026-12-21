@@ -6,6 +6,11 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-21
+
+- Measure wall time, attempt counts and time to first streamed text. Retain final HTTP status and explain missing route evidence.
+- Honor bounded Retry-After hints on retryable HTTP responses.
+
 ## [1.5.0] - 2026-12-21
 
 - Add offline --check-config and --dry-run plus a quota-free --doctor TCP check. Report shared mappings and missing route logs.

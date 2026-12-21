@@ -194,7 +194,7 @@ By default the probes check short text generation. Use one optional mode at
 a time on either path.
 
 - `--stream` checks the assembled SSE text and a final [DONE] or message_stop
-  event. It does not measure time to first token.
+  event. It measures elapsed time to the first nonempty text delta (TTFT).
 - `--tools` requests one synthetic echo_marker call and validates its name and
   argument without executing it. Unsupported tool choices may return HTTP errors.
 - Reports identify the probe as text, stream or tools. None tests long contexts.
@@ -239,6 +239,8 @@ Each HTTP attempt prints curl's transfer time. JSON `latency_ms` describes
 the last attempt, excluding earlier retries, pauses and log lookup.
 `--require-route` turns missing route evidence on a successful FCC response
 into exit 1 and is incompatible with `--direct-only`.
+
+Each JSON result includes HTTP status, attempt count (including semantic retries), total wall time in milliseconds, optional streaming TTFT and a route reason when evidence is unavailable. The report includes duration_ms. Retryable HTTP responses respect Retry-After (seconds or HTTP date, capped at 60 seconds) with RETRY_DELAY as the minimum. Rate limits still end the check without retries. Missing log, unreadable log, missing request ID and missing completion event are separate diagnoses.
 
 ### Monitoring
 

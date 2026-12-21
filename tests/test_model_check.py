@@ -336,6 +336,21 @@ class ModelCheckTests(unittest.TestCase):
             self.assert_status(result, status)
             self.assertEqual(json.loads(result.stdout)["probe"], flag[2:])
 
+    def test_measurements(self):
+        for mode, attempts in [("healthy", 1), ("temporary", 2), ("blank_once", 2)]:
+            result = self.run_check(mode, args=("--tier", "opus", "--fcc-only", "--json"))
+            report = json.loads(result.stdout)
+            row = report["results"][0]
+            self.assertEqual(row["attempts"], attempts)
+            self.assertIn(row["http_status"], [200, 529])
+            self.assertGreaterEqual(report["duration_ms"], row["total_ms"])
+        report = self.run_check(args=("--tier", "opus", "--stream", "--json"))
+        for row in json.loads(report.stdout)["results"]:
+            self.assertIsInstance(row["ttft_ms"], int)
+        self.log.unlink()
+        row = json.loads(self.run_check("no_log", args=("--tier", "opus", "--json")).stdout)["results"][1]
+        self.assertEqual(row["route_reason"], "missing_log")
+
     def test_inspection(self):
         for mode in ("--dry-run", "--doctor", "--check-config"):
             result = self.run_check(args=(mode, "--json", "--tier", "opus"))

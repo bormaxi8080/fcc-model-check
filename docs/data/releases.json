@@ -1,5 +1,10 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-12-21",
+    "notes": "- Measure wall time, attempt counts and time to first streamed text. Retain final HTTP status and explain missing route evidence.\n- Honor bounded Retry-After hints on retryable HTTP responses."
+  },
+  {
     "version": "1.5.0",
     "date": "2026-12-21",
     "notes": "- Add offline --check-config and --dry-run plus a quota-free --doctor TCP check. Report shared mappings and missing route logs."
