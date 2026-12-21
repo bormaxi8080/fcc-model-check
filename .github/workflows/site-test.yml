@@ -27,7 +27,7 @@ jobs:
       - run: python -m playwright install --with-deps ${{ matrix.browser }}
       - run: npm install --ignore-scripts --no-audit --no-fund axe-core@4.10.3
       - run: python tools/check_site.py ${{ matrix.browser }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: visual-${{ matrix.browser }}
           path: visual/
@@ -41,7 +41,7 @@ jobs:
           done
           jq -se 'map(.categories.performance.score) | sort | .[1] >= 0.70' "$RUNNER_TEMP"/lh-*.json
       - if: always() && matrix.browser == 'chromium'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lighthouse
           path: ${{ runner.temp }}/lh-*.json
