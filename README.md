@@ -205,3 +205,18 @@ health-check requests.
 ## License
 
 This project is distributed under the [MIT License](LICENSE).
+
+## CLI filters and automation
+
+```bash
+./fcc-model-check.sh --version
+./fcc-model-check.sh --tier opus --fcc-only
+./fcc-model-check.sh --direct-only --strict --json
+```
+
+Use one of FABLE, OPUS, SONNET or HAIKU (case insensitive). By default all
+tiers and both paths run. FCC-only mode requires model mappings but no NVIDIA
+key. A completed `--json` run writes one object with `version`, `exit_code`
+and ordered `results`. Each item identifies the tier, model, path, status,
+route verdict and actual route when available. Setup errors go to stderr
+and exit 1 without a report. See the [changelog](CHANGELOG.md).

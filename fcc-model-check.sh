@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.0.1'
+readonly VERSION='1.1.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -35,18 +35,39 @@ FCC_MAX_TIME="${FCC_MAX_TIME:-180}"
 # Helpers
 # -----------------------------------------------------------------------------
 
-for arg in "$@"; do
-    case "$arg" in
+tiers=(FABLE OPUS SONNET HAIKU)
+direct=1
+fcc=1
+json=0
+while (( $# )); do
+    case "$1" in
         --strict) STRICT=1 ;;
+        --json) json=1 ;;
+        --direct-only) fcc=0 ;;
+        --fcc-only) direct=0 ;;
+        --tier)
+            shift
+            (( $# )) || { echo "ERROR: missing tier" >&2; exit 1; }
+            tier=$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')
+            case "$tier" in
+                FABLE|OPUS|SONNET|HAIKU) tiers=("$tier") ;;
+                *) echo "ERROR: expected FABLE, OPUS, SONNET or HAIKU" >&2; exit 1 ;;
+            esac ;;
         --help|-h)
-            echo "Usage: $0 [--strict] | --version"
+            echo "Usage: $0 [--strict] [--json] [--tier NAME] [--direct-only | --fcc-only] | --version"
             echo "Strict mode: exit 2 for temporary failures or inconclusive semantics."
-            exit 0
-            ;;
-        *) echo "ERROR: unknown argument: $arg" >&2; exit 1 ;;
+            exit 0 ;;
+        *) echo "ERROR: unknown argument: $1" >&2; exit 1 ;;
     esac
+    shift
 done
-
+if (( !direct && !fcc )); then
+    echo "ERROR: choose one probe mode" >&2
+    exit 1
+fi
+# Keep setup diagnostics separate from machine-readable results.
+exec 3>&1
+if (( json )); then exec 1>&2; fi
 
 if [[ ! -f "$FCC_ENV" ]]; then
     echo "ERROR: FCC env file not found: $FCC_ENV"
@@ -89,7 +110,7 @@ fi
 
 # Do not source .env: it contains data, not trusted shell commands. dotenv handles
 # quoting/escaping; FCC stores credentials as a JSON array inside that value.
-config="$("$PYTHON_BIN" - "$FCC_ENV" <<'PYCONFIG'
+config="$("$PYTHON_BIN" - "$FCC_ENV" "$direct" <<'PYCONFIG'
 import json
 import os
 import sys
@@ -100,7 +121,7 @@ except ImportError:
 try:
     values = dotenv_values(sys.argv[1])
     raw = os.environ.get("NVIDIA_NIM_API_KEY") or values.get("NVIDIA_NIM_API_KEY") or ""
-    raw = raw.strip()
+    raw = raw.strip() if sys.argv[2] == "1" else "unused"
     keys = json.loads(raw) if raw.startswith("[") else [raw]
     if not isinstance(keys, list) or not keys or any(
         not isinstance(key, str) or not key.strip() or "\r" in key or "\n" in key
@@ -124,7 +145,7 @@ get_env() {
 NVIDIA_NIM_API_KEY="$(get_env NVIDIA_NIM_API_KEY)"
 # curl reads the header from stdin. Keep credentials out of child environments.
 export -n NVIDIA_NIM_API_KEY FCC_TOKEN
-if [[ "$FCC_TOKEN" == *$'\r'* || "$FCC_TOKEN" == *$'\n'* ]]; then
+if (( fcc )) && [[ "$FCC_TOKEN" == *$'\r'* || "$FCC_TOKEN" == *$'\n'* ]]; then
     echo "ERROR: Invalid FCC_TOKEN" >&2
     exit 1
 fi
@@ -321,11 +342,15 @@ for attempt in range(5):
         time.sleep(0.1)
 PYROUTE
 )"
+    actual_route="$actual"
     if [[ -z "$actual" ]]; then
+        route=UNVERIFIED
         echo "  Route         : UNVERIFIED (no matching FCC log event)"
     elif [[ "$actual" == "$expected" ]]; then
+        route=VERIFIED
         printf "  Actual route  : %s — VERIFIED\n" "$actual"
     else
+        route=MISMATCH
         printf "  Actual route  : %s — MISMATCH (expected %s)\n" "$actual" "$expected"
         return 1
     fi
@@ -881,6 +906,16 @@ count_alias_result() {
 # Header
 # -----------------------------------------------------------------------------
 
+statuses=(PASS 404 RATE-LIMIT ERROR INCONCLUSIVE EOL TEMPORARY AUTH)
+record_probe() {
+    jq -nc --arg tier "$tier" --arg model "$model" --arg path "$1" \
+        --argjson code "$2" --arg status "${statuses[$2]}" --arg route "$route" --arg actual "$actual_route" \
+        '{code:$code,tier:$tier,model:$model,path:$path,status:$status,
+          route:($route | select(length>0) // null),actual_route:($actual | select(length>0) // null)}' \
+        >> "$tmp_dir/$tier.results" || exit 1
+}
+
+if (( json )); then exec >/dev/null; fi
 echo
 echo "FCC / NVIDIA MODEL HEALTH CHECK"
 echo "Date: $(date '+%Y-%m-%d %H:%M:%S %Z')"
@@ -897,8 +932,8 @@ echo
 # Main loop
 # -----------------------------------------------------------------------------
 
-for tier in FABLE OPUS SONNET HAIKU
-do
+run_tier() {
+    local tier="$1" route="" actual_route=""
     case "$tier" in
         FABLE)
             model="$(get_env MODEL_FABLE)"
@@ -927,35 +962,46 @@ do
     if [[ -z "${model:-}" ]]; then
         echo "  🔴 MODEL_${tier} is not configured."
 
-        direct_error=$((direct_error + 1))
-        alias_error=$((alias_error + 1))
-
-        echo
-        continue
+        if (( direct )); then record_probe direct "$RC_ERROR"; fi
+        if (( fcc )); then record_probe fcc "$RC_ERROR"; fi
+        return 0
     fi
 
-    # -------------------------------------------------------------------------
-    # Direct NVIDIA
-    # -------------------------------------------------------------------------
+    if (( direct )); then
+        test_nvidia "$tier" "$model"
+        record_probe direct "$?"
+        echo
+    fi
+    if (( fcc )); then
+        test_fcc_alias "$tier" "$alias" "$model"
+        record_probe fcc "$?"
+        echo
+    fi
+}
 
-    test_nvidia "$tier" "$model"
-    direct_result=$?
-
-    count_direct_result "$direct_result"
-
-    echo
-
-    # -------------------------------------------------------------------------
-    # FCC alias
-    # -------------------------------------------------------------------------
-
-    test_fcc_alias "$tier" "$alias" "$model"
-    alias_result=$?
-
-    count_alias_result "$alias_result"
-
-    echo
+for tier in "${tiers[@]}"; do
+    run_tier "$tier"
 done
+
+for tier in "${tiers[@]}"; do
+    cat "$tmp_dir/$tier.results" >> "$tmp_dir/all" || exit 1
+    while read -r path result; do
+        if [[ "$path" == direct ]]; then
+            count_direct_result "$result"
+        else
+            count_alias_result "$result"
+        fi
+    done < <(jq -r '[.path,.code] | @tsv' "$tmp_dir/$tier.results")
+done
+
+finish() {
+    if (( json )); then
+        jq -s --arg version "$VERSION" --argjson exit_code "$1" \
+            '{version:$version,exit_code:$exit_code,results:map(del(.code))}' \
+            "$tmp_dir/all" >&3 || exit 1
+    fi
+    exit "$1"
+}
 
 # -----------------------------------------------------------------------------
 # Summary
@@ -1140,29 +1186,29 @@ fi
 
 if [[ "$hard_fail" -eq 1 ]]; then
     echo "🔴 HARD FAILURES DETECTED"
-    exit 1
+    finish 1
 fi
 
 if [[ "$STRICT" -eq 1 && ( "$temporary_problem" -eq 1 || "$semantic_note" -eq 1 ) ]]; then
     echo "STRICT CHECK FAILED: temporary failures or inconclusive semantic probes"
-    exit 2
+    finish 2
 fi
 
 if [[ "$temporary_problem" -eq 1 && "$semantic_note" -eq 1 ]]; then
     echo "🟠 ROUTES ARE CONFIGURED, BUT TEMPORARY PROVIDER/TRANSPORT ISSUES AND SEMANTIC NOTES WERE DETECTED"
-    exit 0
+    finish 0
 fi
 
 if [[ "$temporary_problem" -eq 1 ]]; then
     echo "🟠 ROUTES ARE CONFIGURED, BUT TEMPORARY PROVIDER/TRANSPORT ISSUES WERE DETECTED"
-    exit 0
+    finish 0
 fi
 
 if [[ "$semantic_note" -eq 1 ]]; then
     echo "🟡 TRANSPORT IS HEALTHY; SEMANTIC PROBES WERE INCONCLUSIVE"
-    exit 0
+    finish 0
 fi
 
 echo "✅ ALL HTTP AND SEMANTIC PROBES PASSED (see route verification above)"
 
-exit 0
+finish 0

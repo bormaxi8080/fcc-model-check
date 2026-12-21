@@ -131,7 +131,7 @@ class ModelCheckTests(unittest.TestCase):
             ) + "\n"
         )
 
-    def run_check(self, mode="healthy", strict=True, **overrides):
+    def run_check(self, mode="healthy", strict=True, args=(), **overrides):
         self.server.state["mode"] = mode
         env = os.environ.copy()
         # Host configuration must not affect these tests.
@@ -147,7 +147,7 @@ class ModelCheckTests(unittest.TestCase):
         )
         env.update(overrides)
         return subprocess.run(
-            ["bash", str(SCRIPT)] + (["--strict"] if strict else []),
+            ["bash", str(SCRIPT), *args] + (["--strict"] if strict else []),
             env=env, text=True, capture_output=True, timeout=30,
         )
 
@@ -265,6 +265,26 @@ class ModelCheckTests(unittest.TestCase):
         result = subprocess.run(["bash", str(SCRIPT), "--version"], env={},
                                 capture_output=True, text=True, check=True)
         self.assertRegex(result.stdout, r"^fcc-model-check \d+\.\d+\.\d+\n$")
+
+    def test_filtered_json(self):
+        for flag, path in [("--fcc-only", "fcc"), ("--direct-only", "direct")]:
+            result = self.run_check(args=("--json", "--tier", "opus", flag))
+            self.assert_status(result, 0)
+            data = json.loads(result.stdout)
+            self.assertEqual(data["exit_code"], 0)
+            self.assertEqual([(r["tier"], r["path"], r["status"]) for r in data["results"]],
+                             [("OPUS", path, "PASS")])
+            self.assertNotIn("nvapi", result.stdout)
+        self.assertEqual(len(self.server.state["requests"]), 2)
+
+    def test_fcc_without_nvidia_key(self):
+        self.write_config("")
+        self.assert_status(self.run_check(args=("--fcc-only", "--tier", "HAIKU")), 0)
+
+    def test_invalid_filters(self):
+        for args in [("--tier",), ("--tier", "all"), ("--direct-only", "--fcc-only")]:
+            self.assert_status(self.run_check(args=args), 1)
+        self.assertFalse(self.server.state["requests"])
 
     def test_help_does_not_require_a_config_file(self):
         result = subprocess.run(
