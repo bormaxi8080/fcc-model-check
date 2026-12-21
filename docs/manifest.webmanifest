@@ -1,0 +1,21 @@
+{
+  "name": "FCC Model Check",
+  "short_name": "FCC Check",
+  "display": "standalone",
+  "scope": "./",
+  "start_url": "./",
+  "theme_color": "#142C2A",
+  "background_color": "#101719",
+  "icons": [
+    {
+      "src": "assets/brand/apple-touch-icon.png",
+      "type": "image/png",
+      "sizes": "180x180"
+    },
+    {
+      "src": "assets/brand/mark-on-dark.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ]
+}

@@ -23,12 +23,18 @@ try { preference = localStorage.getItem('fcc-theme'); } catch {}
 function applyTheme() {
   const mode = preference || (scheme.matches ? 'light' : 'dark');
   document.body.dataset.theme = mode;
+  $('system-theme').setAttribute('aria-pressed',String(!preference));
   $('theme').textContent = mode === 'dark' ? tr('Light theme', 'Светлая') : tr('Dark theme', 'Тёмная');
   document.querySelector('.os-brand img').src = 'assets/brand/mark-on-' + mode + '.svg';
 }
 $('theme').onclick = () => {
   preference = document.body.dataset.theme === 'dark' ? 'light' : 'dark';
   try { localStorage.setItem('fcc-theme', preference); } catch {}
+  applyTheme();
+};
+$('system-theme').onclick = () => {
+  preference = null;
+  try { localStorage.removeItem('fcc-theme'); } catch {}
   applyTheme();
 };
 scheme.addEventListener('change', applyTheme);
@@ -147,7 +153,19 @@ Promise.all(['reference','reference.ru','flags'].map(loadData)).then(([items, tr
   }
   search.oninput = () => {
     const query = search.value.trim().toLowerCase();
-    let count = 0;
+    $('doc-results').replaceChildren();
+    if (query) {
+      for (const entry of document.querySelectorAll('main section[id]:not(#guide):not(#viewer)')) {
+        const text = entry.textContent.replace(/\\s+/g,' ');
+        const i = text.toLowerCase().indexOf(query);
+        if (i<0) continue;
+        const a = document.createElement('a');
+        a.textContent = entry.querySelector('h2')?.textContent + ' · …'+text.slice(Math.max(i-28,0),i+64)+'…';
+        a.href = '#'+entry.id;
+        $('doc-results').append(a);
+      }
+    }
+    let count = $('doc-results').childElementCount;
     for (const item of reference.children) {
       item.hidden = !item.textContent.toLowerCase().includes(query);
       if (!item.hidden) count++;
@@ -177,9 +195,17 @@ loadData('releases').then(entries => {
     const notes = document.createElement('p');
     notes.textContent = entry.notes.replace(/^### /gm, '').replace(/^- /gm, '• ').replaceAll(String.fromCharCode(96), '');
     notes.lang = 'en';
-    details.append(summary, notes);
+    const permalink=document.createElement('a');
+    details.id = 'v'+entry.version;
+    permalink.href = '?lang='+(ru?'ru':'en')+'&view=releases#'+details.id;
+    permalink.textContent=tr('Permanent link','Постоянная ссылка');
+    details.append(summary, notes, permalink);
     details.open = entry === entries[0];
     $('releases').append(details);
+    if ('#'+details.id===location.hash) {
+      details.open=true;
+      details.scrollIntoView();
+    }
   }
 }).catch(() => { $('releases').textContent = tr('See GitHub.', 'Смотрите GitHub.'); });
 
@@ -213,3 +239,17 @@ function showSolution(){
   $('remedy').textContent = './fcc-model-check.sh '+($('symptom').selectedOptions[0].dataset.fix||'--doctor');
 }
 $('symptom').onchange = showSolution;
+
+$('all-releases').href='?lang='+(ru?'ru':'en')+'&view=releases';
+if (params.get('view')==='releases') {
+  document.body.classList.add('archive-view');
+  const heading = document.createElement('h1');
+  heading.textContent='FCC Model Check';
+  $('changes').prepend(heading);
+  for (const a of document.querySelectorAll('header nav a')) a.href='?lang='+(ru?'ru':'en')+a.hash;
+  $('all-releases').href='?lang='+(ru?'ru':'en');
+  $('all-releases').textContent=tr('Home','На главную');
+}
+if ('serviceWorker' in navigator && location.protocol==='https:') {
+  navigator.serviceWorker.register('./sw.js').catch(()=>console.warn('Offline mode unavailable'));
+}

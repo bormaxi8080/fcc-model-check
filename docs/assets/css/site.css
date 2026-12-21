@@ -110,3 +110,19 @@ td.cool{border-bottom:3px solid var(--os-accent)}
 
 .routes p{overflow-wrap:anywhere;border-inline-start:3px solid var(--os-border);padding-inline-start:1rem}
 #baseline-box[hidden]{display:none}
+
+.archive-view main>section:not(#changes),#report-actions[hidden]{display:none}
+#doc-results a{display:block;margin-block:1em;overflow-wrap:anywhere}
+.dragging,#system-theme[aria-pressed=true]{outline:2px solid var(--os-accent)}
+#viewer:fullscreen,#viewer.expanded{padding:2rem;background:var(--os-panel);overflow:auto}
+#viewer.expanded{position:fixed;inset:0;z-index:10}
+@media print{
+ header,footer,main>section:not(#viewer),#viewer>:not(#report,#comparison,h1,h2){display:none!important}
+ #viewer,.table-scroll{overflow:visible;position:static}
+ body,body *{background:white!important;color:black!important;box-shadow:none!important}
+ table{font-size:8pt;min-width:0;width:100%;table-layout:fixed}
+ td,th{overflow-wrap:anywhere;white-space:normal;padding:2pt}
+ tr,h3{break-inside:avoid}
+ .chart .bar-value{background:#236543!important;print-color-adjust:exact}
+ @page{size:landscape}
+}

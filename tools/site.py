@@ -56,3 +56,7 @@ if missing or any(title not in translated for title, _ in reference):
 source = (root / "fcc-model-check.sh").read_text()
 advice = json.loads(source.split("advice = ",1)[1].split("\n}",1)[0]+"}")
 (data/"advice.json").write_text(json.dumps(advice,ensure_ascii=False,indent=2)+"\n")
+
+files = sorted(str(p.relative_to(root/"docs")) for p in (root/"docs").rglob("*")
+               if p.is_file() and p.name not in ("sw.js","precache.js") and not p.name.startswith("."))
+(root/"docs/precache.js").write_text("self.preCache = "+json.dumps(dict(version=version,files=files),indent=2)+";\n")

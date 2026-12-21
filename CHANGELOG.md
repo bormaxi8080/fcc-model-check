@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.23.0] - 2026-12-21
+
+- Use system theme, offline public assets, file drops, full screen, SVG and PNG charts, print to PDF, section search and permanent release links.
+
 ## [1.22.0] - 2026-12-21
 
 - Build benchmark and monitoring commands, select OS setup steps and use shared diagnostic advice for reports and symptoms.

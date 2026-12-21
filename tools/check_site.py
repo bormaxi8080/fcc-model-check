@@ -75,6 +75,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         page.click("#clear")
         assert not page.locator("#report table").count()
         if width == 1440:
+            page.click("#sample")
+            for fmt in ("svg","png"):
+                with page.expect_download() as chart:
+                    page.click("#"+fmt)
+                assert chart.value.path().stat().st_size>300
             fixture = page.evaluate("sampleReport()")
             # Feed the same legacy observations to both statistics engines.
             with tempfile.TemporaryDirectory() as tmp:
@@ -157,6 +162,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert "Код 2" in page.inner_text("#result")
         assert page.get_attribute("html", "lang") == "ru"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        page.goto(f"http://127.0.0.1:{server.server_port}/?view=releases&lang=ru#v1.12.0")
+        page.wait_for_selector('[id="v1.12.0"][open]')
+        assert page.is_visible("#changes h1")
         assert not errors, errors
         page.close()
     browser.close()

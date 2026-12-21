@@ -191,6 +191,8 @@ function refreshHistory() {
   const panel = $('report');
   panel.replaceChildren();
   $('export').disabled = !reports.length;
+  $('report-actions').hidden = !reports.length;
+  $('svg').disabled = $('png').disabled = reports.length<2;
   if (!reports.length) {
     panel.append(el('p',tr('No results for these filters.', 'По этим фильтрам нет данных.')));
     return;
@@ -252,6 +254,7 @@ let generation = 0;
 function clearReport() {
   generation++;
   historyRuns = [];
+  $('report-actions').hidden = true;
   $('filters').hidden = $('baseline-box').hidden = true;
   $('baseline').value = '';
   $('comparison').replaceChildren();
@@ -352,3 +355,59 @@ $('export').onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 };
+
+const dropZone = $('viewer').querySelector('.filebox');
+dropZone.ondragover = e=>{e.preventDefault();dropZone.classList.add('dragging');};
+dropZone.ondragleave = ()=>dropZone.classList.remove('dragging');
+dropZone.ondrop = e=>{
+  e.preventDefault();
+  dropZone.classList.remove('dragging');
+  $('report-file').onchange({target:e.dataTransfer});
+};
+$('print').onclick = ()=>window.print();
+$('expand').onclick = async ()=>{
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await $('viewer').requestFullscreen();
+  } catch { $('viewer').classList.toggle('expanded'); }
+};
+function downloadChart(blob,format) {
+  if (!blob) return;
+  const link=el('a');
+  link.href=URL.createObjectURL(blob);
+  link.download='fcc-chart.'+format;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+}
+async function saveChart(format) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  function add(tag,attrs,value) {
+    const element = document.createElementNS(svg.namespaceURI,tag);
+    for(const [key,v] of Object.entries(attrs)) element.setAttribute(key,v);
+    if (value) element.textContent=value;
+    svg.append(element);
+  }
+  svg.setAttribute('width',1000);
+  svg.setAttribute('height',400);
+  add('rect',{width:1000,height:400,fill:'#142C2A'});
+  const label = (y,value)=>add('text',{x:28,y,fill:'#F0F5F3','font-size':18,'font-family':'sans-serif'},value);
+  label(35,'FCC Model Check · '+$('measure').selectedOptions[0].text);
+  for(const bar of document.querySelectorAll('#report .bar-value')) {
+    const height=parseFloat(bar.style.height)*2.7;
+    add('rect',{x:28+(Number(bar.style.gridColumn)-1)*39,y:330-height,width:32,height,fill:'#C1F583'});
+  }
+  label(372,Array.from(document.querySelectorAll('#report .scale span'),s=>s.textContent).join('     ·     '));
+  const blob = new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'});
+  if(format==='svg') return downloadChart(blob,format);
+  const image=new Image();
+  image.src=URL.createObjectURL(blob);
+  try {
+    await image.decode();
+    const canvas=el('canvas');
+    canvas.width=2000;
+    canvas.height=800;
+    canvas.getContext('2d').drawImage(image,0,0,2000,800);
+    canvas.toBlob(data=>downloadChart(data,format));
+  } finally { URL.revokeObjectURL(image.src); }
+}
+for (const format of ['svg','png']) $(format).onclick=()=>saveChart(format);

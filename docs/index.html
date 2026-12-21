@@ -13,6 +13,7 @@
   <meta property="og:image:alt" content="OSINTech">
   <meta name="twitter:card" content="summary_large_image">
   <title>FCC Model Check · OSINTech</title>
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/brand/favicon.png">
   <link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png">
   <!-- OSINTech 1.17.0 / a293626 -->
@@ -41,6 +42,7 @@
         <img src="assets/brand/buy-me-a-coffee.svg" width="200" height="48" alt="Buy Me a Coffee">
       </a>
       <a class="os-button" id="language" href="?lang=ru" lang="ru">RU</a>
+      <button id="system-theme" class="os-button" type="button" data-ru="Системная">System</button>
       <button id="theme" class="os-button" type="button">Light theme</button>
     </div>
   </header>
@@ -174,6 +176,12 @@ python -m pip install python-dotenv</code></pre>
         <span data-ru="Сравнить с предыдущим файлом · без фильтров">Compare against earlier file · unfiltered</span>
         <input type="file" id="baseline" accept=".json,.jsonl">
       </label>
+      <div id="report-actions" class="controls" hidden>
+        <button type="button" id="expand" class="os-button" data-ru="На весь экран">Full screen</button>
+        <button type="button" id="print" class="os-button" data-ru="Печать / PDF">Print / PDF</button>
+        <button type="button" id="svg" class="os-button">SVG</button>
+        <button type="button" id="png" class="os-button">PNG</button>
+      </div>
       <div id="comparison" aria-live="polite"></div>
       <div id="report"></div>
     </section>
@@ -201,6 +209,7 @@ python -m pip install python-dotenv</code></pre>
       <h2><span data-ru="Параметры и диагностика">Flags & troubleshooting</span></h2>
       <label for="search"><span data-ru="Поиск по параметру, коду HTTP или переменной">Search by flag, HTTP code or variable</span></label>
       <input class="os-field" type="search" id="search" placeholder="429, --stream, FCC_LOG">
+      <div id="doc-results"></div>
       <p id="matches" role="status"></p><div id="reference"></div>
     </section>
     <section id="faq"><h2>FAQ</h2>
@@ -211,6 +220,7 @@ python -m pip install python-dotenv</code></pre>
     <section id="changes">
       <h2><span data-ru="Выпуски">Releases</span></h2>
       <nav><a href="https://github.com/bormaxi8080/fcc-model-check/releases/latest"><span data-ru="Последняя версия ↗">Latest release ↗</span></a><a href="https://github.com/bormaxi8080/fcc-model-check/releases/latest/download/SHA256SUMS">SHA-256</a></nav>
+      <a id="all-releases" href="?view=releases" data-ru="История версий ↗">Release archive ↗</a>
       <div id="releases"></div>
     </section>
   </main>

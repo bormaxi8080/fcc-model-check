@@ -343,3 +343,5 @@ viewport widths before deploying only `docs/` from main to GitHub Pages.
 ## 1.21.0 · Compare two complete local reports and inspect observed FCC routes. Record three Lighthouse runs and check their median.
 
 ## 1.22.0 · Build benchmark and monitoring commands, select OS setup steps and use shared diagnostic advice for reports and symptoms.
+
+## 1.23.0 · Use system theme, offline public assets, file drops, full screen, SVG and PNG charts, print to PDF, section search and permanent release links.
