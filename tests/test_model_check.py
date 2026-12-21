@@ -27,6 +27,13 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
+    def do_GET(self):
+        if self.path != "/v1/models":
+            return self.send_error(404)
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b'{"data":[{"id":"test/opus"}]}')
+
     def do_POST(self):
         state = self.server.state
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -350,6 +357,27 @@ class ModelCheckTests(unittest.TestCase):
         self.log.unlink()
         row = json.loads(self.run_check("no_log", args=("--tier", "opus", "--json")).stdout)["results"][1]
         self.assertEqual(row["route_reason"], "missing_log")
+
+    def test_catalog(self):
+        for tier, expected in [("opus", 0), ("opus,haiku", 1)]:
+            result = self.run_check(args=("--tier", tier, "--list-models", "--json"))
+            self.assert_status(result, expected)
+            self.assertEqual(json.loads(result.stdout)["available"], ["test/opus"])
+            self.assertNotIn("nvapi", result.stdout)
+        self.assertFalse(self.server.state["requests"])
+
+    def test_multiple_tiers_and_schema(self):
+        import jsonschema
+        result = self.run_check(args=("--tier", "opus,Haiku", "--all-probes", "--parallel", "--json"))
+        self.assert_status(result, 0)
+        data = json.loads(result.stdout)
+        schema = json.loads((SCRIPT.parent / "docs/data/report.schema.json").read_text())
+        jsonschema.validate(data, schema)
+        self.assertEqual([(r["tier"], r["probe"], r["path"]) for r in data["results"]],
+                         [(t, p, path) for t in ("OPUS", "HAIKU") for p in ("text","stream","tools")
+                          for path in ("direct", "fcc")])
+        for arg in ("opus,", "opus,opus", "fable,other"):
+            self.assert_status(self.run_check(args=("--tier", arg)), 1)
 
     def test_inspection(self):
         for mode in ("--dry-run", "--doctor", "--check-config"):

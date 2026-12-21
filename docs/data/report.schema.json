@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FCC Model Check probe report",
+  "type": "object",
+  "required": [
+    "version",
+    "timestamp",
+    "exit_code",
+    "results",
+    "probe",
+    "duration_ms"
+  ],
+  "properties": {
+    "version": {
+      "type": "string"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "exit_code": {
+      "enum": [
+        0,
+        1,
+        2
+      ]
+    },
+    "probe": {
+      "enum": [
+        "all",
+        "text",
+        "stream",
+        "tools"
+      ]
+    },
+    "duration_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "results": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "enum": [
+              "FABLE",
+              "OPUS",
+              "SONNET",
+              "HAIKU"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "path": {
+            "enum": [
+              "direct",
+              "fcc"
+            ]
+          },
+          "probe": {
+            "enum": [
+              "text",
+              "stream",
+              "tools"
+            ]
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "404",
+              "RATE-LIMIT",
+              "ERROR",
+              "INCONCLUSIVE",
+              "EOL",
+              "TEMPORARY",
+              "AUTH"
+            ]
+          },
+          "route": {
+            "enum": [
+              null,
+              "MISMATCH",
+              "UNVERIFIED",
+              "VERIFIED"
+            ]
+          },
+          "actual_route": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "route_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ttft_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "latency_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "http_status": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "tier",
+          "model",
+          "path",
+          "probe",
+          "status",
+          "route",
+          "actual_route",
+          "route_reason",
+          "attempts",
+          "total_ms",
+          "ttft_ms",
+          "latency_ms",
+          "http_status"
+        ]
+      }
+    }
+  }
+}

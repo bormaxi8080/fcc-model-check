@@ -202,6 +202,7 @@ a time on either path.
 ## Regression tests
 
 ```bash
+python3 -m pip install jsonschema
 python3 -B -m unittest discover -s tests -v
 ```
 
@@ -226,7 +227,9 @@ This project is distributed under the [MIT License](LICENSE).
 ./fcc-model-check.sh --direct-only --strict --json
 ```
 
-Use one of FABLE, OPUS, SONNET or HAIKU (case insensitive). By default all
+Supply a comma-separated selection such as `--tier opus,sonnet`. `--all-probes` runs text, stream and tools in order (up to 24 initial requests across all tiers). The [report schema](docs/data/report.schema.json) describes probe results. Use `--list-models` to GET the NVIDIA catalog at `/v1/models` or a trusted `NVIDIA_MODELS_URL` with the direct key. Exit 1 if any selected mapping is absent. Absence is not proof of retirement. Shared mappings are flagged by `--check-config`.
+
+Choose from FABLE, OPUS, SONNET or HAIKU (case insensitive). By default all
 tiers and both paths run. FCC-only mode requires model mappings but no NVIDIA
 key. A completed `--json` run writes one object with `version`, `exit_code`
 and ordered `results`. Each item identifies the tier, model, path, status,

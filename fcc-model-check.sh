@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.6.0'
+readonly VERSION='1.7.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -46,7 +46,7 @@ require_route=0
 inspection=""
 while (( $# )); do
     case "$1" in
-        --doctor|--check-config|--dry-run)
+        --doctor|--check-config|--dry-run|--list-models)
             if [[ -n "$inspection" ]]; then echo "Choose one inspection mode" >&2; exit 1; fi
             inspection="$1" ;;
         --strict) STRICT=1 ;;
@@ -57,9 +57,9 @@ while (( $# )); do
                 exit 1
             fi
             history_file="$1" ;;
-        --stream|--tools)
+        --stream|--tools|--all-probes)
             if [[ "$probe" != text ]]; then echo "ERROR: select one probe type" >&2; exit 1; fi
-            if [[ "$1" == --stream ]]; then probe=stream; else probe=tools; fi ;;
+            case "$1" in --stream) probe=stream ;; --tools) probe=tools ;; *) probe=all ;; esac ;;
         --parallel) parallel=1 ;;
         --require-route) require_route=1 ;;
         --json) json=1 ;;
@@ -69,12 +69,18 @@ while (( $# )); do
             shift
             (( $# )) || { echo "ERROR: missing tier" >&2; exit 1; }
             tier=$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')
-            case "$tier" in
-                FABLE|OPUS|SONNET|HAIKU) tiers=("$tier") ;;
-                *) echo "ERROR: expected FABLE, OPUS, SONNET or HAIKU" >&2; exit 1 ;;
-            esac ;;
+            if [[ ! "$tier" =~ ^(FABLE|OPUS|SONNET|HAIKU)(,(FABLE|OPUS|SONNET|HAIKU))*$ ]]; then
+                echo "ERROR: expected comma-separated tiers" >&2; exit 1
+            fi
+            IFS=, read -r -a tiers <<< "$tier"
+            seen=","
+            for selected in "${tiers[@]}"; do
+                if [[ "$seen" == *",$selected,"* ]]; then echo "Duplicate tier" >&2; exit 1; fi
+                seen="$seen$selected,"
+            done ;;
         --help|-h)
-            echo "Usage: $0 [--strict] [--json] [--stream | --tools] [--history FILE] [--parallel] [--require-route] [--tier NAME] [--direct-only | --fcc-only] | --version"
+            echo "Usage: $0 [--strict] [--json] [--stream | --tools | --all-probes] [--history FILE] [--parallel] [--require-route] [--tier NAME[,NAME...]] [--direct-only | --fcc-only] | --version"
+            echo "Catalog: --list-models [--json]"
             echo "Inspection: --doctor (FCC reachability), --check-config or --dry-run (offline)"
             echo "Strict mode: exit 2 for temporary failures or inconclusive semantics."
             exit 0 ;;
@@ -184,6 +190,26 @@ if (( fcc )) && [[ "$FCC_TOKEN" == *$'\r'* || "$FCC_TOKEN" == *$'\n'* ]]; then
 fi
 export -n config
 
+if [[ "$inspection" == --list-models ]]; then
+    if (( !direct )); then echo "Catalog requires direct access" >&2; exit 1; fi
+    catalog_url="${NVIDIA_MODELS_URL:-${NVIDIA_URL%/chat/completions}/models}"
+    catalog=$(curl -q -fsS --connect-timeout "$DIRECT_CONNECT_TIMEOUT" --max-time "$DIRECT_MAX_TIME" \
+        -H @- "$catalog_url" <<< "Authorization: Bearer $NVIDIA_NIM_API_KEY") || exit 1
+    mappings=$(jq -c 'del(.NVIDIA_NIM_API_KEY)' <<< "$config") || exit 1
+    selected=$(printf '%s\n' "${tiers[@]}" | jq -Rn '[inputs]')
+    result=$(jq -ce --argjson models "$mappings" --argjson selected "$selected" '
+        if (.data | type) != "array" then error("Invalid catalog") else . end |
+        [.data[] | .id | strings] | unique as $ids |
+        {available:$ids, configured:[$selected[] as $tier |
+          ($models["MODEL_"+$tier] | sub("^nvidia_nim/";"")) as $id |
+          {tier:$tier, model:$id, listed:($ids | index($id) != null)}]}' <<< "$catalog") || exit 1
+    if (( json )); then printf '%s\n' "$result" >&3
+    else
+        jq -r '.available[], (.configured[] | [.tier, .model, (if .listed then "LISTED" else "NOT LISTED" end)] | @tsv)' <<< "$result"
+    fi
+    jq -e 'all(.configured[]; .listed)' <<< "$result" >/dev/null || exit 1
+    exit 0
+fi
 if [[ -n "$inspection" ]]; then
     # Configuration is passed through a private descriptor, never command arguments.
     "$PYTHON_BIN" - "$inspection" "$direct" "$fcc" "$probe" "$json" "$require_route" "$FCC_LOG" "$FCC_URL" "${tiers[@]}" >&3 4<<< "$config" <<'PYINSPECT'
@@ -218,7 +244,7 @@ if int(fcc):
     except (ValueError, OSError):
         errors.append("Invalid or unreachable FCC endpoint")
 report = dict(mode=mode[2:], paths=paths, models=models, probe=probe, errors=errors,
-              warnings=warnings, initial_requests=len(models)*len(paths),
+              warnings=warnings, initial_requests=len(models)*len(paths)*(3 if probe == "all" else 1),
               direct_key_checked=bool(int(direct)), ok=not errors)
 if int(machine):
     print(json.dumps(report))
@@ -1159,10 +1185,10 @@ record_probe() {
     local elapsed
     elapsed=$(jq -n --argjson start "$started" '[0, ((now * 1000 | floor) - $start)] | max')
     printf '  Attempts      : %s · total %s ms · TTFT %s ms\n' "$attempts" "$elapsed" "$ttft"
-    jq -nc --argjson elapsed "$elapsed" --argjson attempts "$attempts" --argjson ttft "$ttft" \
+    jq -nc --arg kind "$probe" --argjson elapsed "$elapsed" --argjson attempts "$attempts" --argjson ttft "$ttft" \
         --arg http "$http_code" --arg reason "$route_reason" --arg tier "$tier" --arg model "$model" --arg path "$1" \
         --arg seconds "$latency" --argjson code "$2" --arg status "${statuses[$2]}" --arg route "$route" --arg actual "$actual_route" \
-        '{code:$code,tier:$tier,model:$model,path:$path,status:$status,
+        '{code:$code,probe:$kind,tier:$tier,model:$model,path:$path,status:$status,
           total_ms:$elapsed,attempts:$attempts,ttft_ms:$ttft,
           http_status:(try ($http | tonumber | if . == 0 then null else . end) catch null),
           route_reason:($reason | select(length>0) // null),
@@ -1190,6 +1216,18 @@ echo
 # -----------------------------------------------------------------------------
 
 run_tier() {
+    local selection="$probe" kind
+    if [[ "$selection" == all ]]; then
+        for kind in text stream tools; do
+            run_single "$1" "$kind" || return 1
+        done
+    else
+        run_single "$1" "$selection"
+    fi
+}
+
+run_single() {
+    local probe="$2"
     local attempts=0 started=0 ttft=null http_code="" route_reason=""
     begin_probe
     local tier="$1" route="" actual_route="" latency=""

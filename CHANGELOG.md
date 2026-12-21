@@ -6,6 +6,11 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-21
+
+- Compare mappings with the NVIDIA catalog, accept ordered tier lists and run all three probe types in one command.
+- Publish a JSON Schema for completed probe reports.
+
 ## [1.6.0] - 2026-12-21
 
 - Measure wall time, attempt counts and time to first streamed text. Retain final HTTP status and explain missing route evidence.
