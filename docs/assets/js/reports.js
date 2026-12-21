@@ -95,13 +95,14 @@ function timeline(reports) {
   const start = times[0], end = times[times.length-1];
   const bins = splitBy(reports, r => Math.floor(23*(Date.parse(r.timestamp)-start)/Math.max(1,end-start)));
   const samples = bins.map(([slot,batch]) => ({slot, mean:numbers(batch.flatMap(r => r.results)).mean,
-    time:new Date(batch[0].timestamp).toISOString().slice(0,16).replace('T',' ')}));
+    time:new Date(batch[0].timestamp).toISOString().slice(0,19).replace('T',' ')}));
   const maximum = Math.max(1,...samples.map(s => s.mean || 0));
   for (const sample of samples) {
     if (sample.mean == null) continue;
     const bar = el('div',undefined,'bar-value');
+    bar.style.gridRow = '1';
     bar.style.gridColumn = String(sample.slot+1);
-    bar.style.height = Math.max(1,100*sample.mean/maximum)+'%';
+    bar.style.height = Math.max(2,100*sample.mean/maximum)+'%';
     bar.title = sample.time+' UTC · '+sample.mean+' ms';
     chart.append(bar);
   }
@@ -110,7 +111,7 @@ function timeline(reports) {
   const panel = el('div');
   panel.append(el('h3',tr('Latency over time · ms','Задержка по времени · мс')), chart);
   const labels = el('div',undefined,'scale');
-  labels.append(el('span',samples[0].time),el('span',samples[samples.length-1].time+' UTC'));
+  labels.append(el('span',samples[0].time),el('span',tr('Scale · ','Шкала · ')+'0 – '+maximum+' ms'),el('span',samples[samples.length-1].time+' UTC'));
   const values = el('details');
   values.append(el('summary',tr('Show data','Показать значения')),
     makeTable(tr('Average of final attempts','Среднее по последним попыткам'), ['UTC','ms'], samples.map(s=>[s.time,s.mean])));

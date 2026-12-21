@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import signal
+import time
 import tempfile
 import threading
 import unittest
@@ -357,6 +359,60 @@ class ModelCheckTests(unittest.TestCase):
         self.log.unlink()
         row = json.loads(self.run_check("no_log", args=("--tier", "opus", "--json")).stdout)["results"][1]
         self.assertEqual(row["route_reason"], "missing_log")
+
+    def test_offline_analysis_and_exports(self):
+        path = self.root / "history.jsonl"
+        args = ("--history", str(path), "--tier", "opus")
+        for mode in ("healthy", "mismatch"):
+            self.run_check(mode, args=args)
+        self.env_file.unlink()
+        initial_count = len(self.server.state["requests"])
+        result = self.run_check(args=args+("--stats","24h","--json"))
+        self.assert_status(result, 0)
+        rows = json.loads(result.stdout)["results"]
+        self.assertEqual(rows[1]["mismatches"], 1)
+        self.assertEqual(rows[1]["pass_percent"], 50)
+        result = self.run_check(args=args+("--compare","--json"))
+        self.assertEqual(json.loads(result.stdout)["results"][1]["previous_status"], "PASS")
+        for fmt, marker in [("csv","tier,path"),("html","<table>"),("prometheus","fcc_probe_success{")]:
+            result = self.run_check(args=args+("--export",fmt))
+            self.assert_status(result, 0)
+            self.assertIn(marker, result.stdout)
+        path.write_text("invalid")
+        self.assert_status(self.run_check(args=args+("--stats","7d")), 1)
+        self.assertEqual(len(self.server.state["requests"]), initial_count)
+
+    def test_watch_repeats_with_same_filters(self):
+        base = f"http://127.0.0.1:{self.server.server_port}"
+        path = self.root / "watch.jsonl"
+        env = dict(os.environ, FCC_ENV=str(self.env_file), FCC_URL=base, FCC_LOG=str(self.log),
+                   NVIDIA_URL=base+"/v1/chat/completions", PYTHON_BIN=sys.executable,
+                   FCC_TOKEN="test", NVIDIA_NIM_API_KEY="nvapi-test")
+        process = subprocess.Popen(
+            [os.environ.get("TEST_BASH", "bash"), str(SCRIPT), "--tier", "opus", "--watch", "1",
+             "--fcc-only", "--history", str(path), "--json"], env=env,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            deadline = time.monotonic()+12
+            while time.monotonic()<deadline and process.poll() is None:
+                if path.exists() and len(path.read_text().splitlines()) >= 2:
+                    break
+                time.sleep(0.1)
+            self.assertIsNone(process.poll())
+            lines = path.read_text().splitlines()
+            self.assertGreaterEqual(len(lines), 2)
+            for line in lines:
+                self.assertEqual([(x["tier"],x["path"]) for x in json.loads(line)["results"]], [("OPUS","fcc")])
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGTERM)
+            process.wait(timeout=5)
+
+    def test_bad_monitoring_options(self):
+        for args in [("--watch","0"),("--watch","1","--dry-run"),("--stats","3"),
+                     ("--export","xml"),("--stats","24h","--compare")]:
+            self.assert_status(self.run_check(args=args), 1)
+        self.assertFalse(self.server.state["requests"])
 
     def test_catalog(self):
         for tier, expected in [("opus", 0), ("opus,haiku", 1)]:

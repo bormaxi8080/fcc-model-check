@@ -6,6 +6,12 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-21
+
+- Verify available brand sources against the pinned release, check the curl minimum in doctor and reduce the diagnostic metadata shown.
+- Repeat live checks at an explicit interval, compare recent runs and calculate per-model statistics offline.
+- Export history to CSV, standalone HTML or Prometheus text format. Include localized monitoring examples and check CLI reference coverage.
+
 ## [1.10.0] - 2026-12-21
 
 - Explore local JSONL history by time range, model and path. Compare pass rates, median and P95 latency, authentication failures, rate limits and fallback routes.

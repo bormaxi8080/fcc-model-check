@@ -37,6 +37,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         page.check("[name=dry-run]")
         assert "--history" not in page.inner_text("#output")
         assert "--dry-run" in page.inner_text("#output")
+        assert page.locator("#monitor article").count() == 6
         page.click("#sample")
         page.wait_for_selector("#report .metrics strong")
         assert "MISMATCH" in page.inner_text("#report")
