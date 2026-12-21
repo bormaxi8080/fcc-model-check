@@ -38,8 +38,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert "--history" not in page.inner_text("#output")
         assert "--dry-run" in page.inner_text("#output")
         page.click("#sample")
-        page.wait_for_selector("#report td")
+        page.wait_for_selector("#report .metrics strong")
         assert "MISMATCH" in page.inner_text("#report")
+        assert page.locator(".bar-value").count() > 1
+        page.select_option("#period", "24")
+        page.select_option("#path-filter", "direct")
+        assert page.locator("#report td.warn").count() == 0
         page.click("#clear")
         assert not page.locator("#report table").count()
         if width == 1440:
@@ -49,8 +53,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             page.on("request", lambda req: sent.append(req.url))
             page.set_input_files("#report-file", {"name":"run.json", "mimeType":"application/json",
                                   "buffer":json.dumps(fixture).encode()})
-            page.wait_for_selector("#report td")
+            page.wait_for_selector("#report .metrics strong")
             assert not page.locator("#report img").count()
+            assert not sent, sent
+            previous = dict(fixture, timestamp="2020-01-01T00:00:00Z")
+            page.set_input_files("#report-file", {"name":"history.jsonl", "mimeType":"text/plain",
+                                    "buffer":(json.dumps(previous)+"\n"+json.dumps(fixture)).encode()})
+            page.wait_for_function("document.querySelector('.metrics strong')?.textContent === '16'")
+            page.select_option("#period", "168")
+            assert page.locator(".metrics strong").first.inner_text() == "8"
             assert not sent, sent
             with page.expect_download() as saved:
                 page.click("#export")

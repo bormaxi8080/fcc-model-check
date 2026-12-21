@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.9.0'
+readonly VERSION='1.10.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"

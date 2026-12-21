@@ -92,3 +92,12 @@ input[type=file]::file-selector-button{padding:.65rem;border:0;border-radius:.4r
 caption{text-align:left;font-weight:700;margin-bottom:.8rem}
 #report table{font: .875rem/1.5 var(--os-mono)}
 #report .warn{font-weight:bold}
+
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.8rem;margin-top:2rem}
+.metrics div{background:var(--os-panel);padding:1rem;border-top:2px solid var(--os-accent)}
+.metrics strong{display:block;font:600 1.75rem var(--os-mono);color:var(--os-accent)}
+.metrics span,.scale{font-size:.9rem;color:var(--os-muted)}
+.chart{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));align-items:end;gap:clamp(2px,.5vw,8px);height:12rem;border-bottom:1px solid var(--os-border);background:repeating-linear-gradient(0deg,var(--os-panel) 0 calc(25% - 1px),var(--os-border) calc(25% - 1px) 25%)}
+.bar-value{border-radius:.25rem .25rem 0 0;background:var(--os-accent)}
+.scale{display:flex;justify-content:space-between;flex-wrap:wrap;margin:.6rem 0}
+#report .os-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))}

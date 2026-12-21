@@ -125,12 +125,13 @@ python -m pip install python-dotenv</code></pre>
     </section>
     <section id="viewer">
       <div class="eyebrow">04 / <span data-ru="Локальные данные">Local data</span></div>
-      <h2><span data-ru="Просмотр отчёта">Read a report</span></h2>
-      <p><span data-ru="Создайте отчёт в терминале и откройте его здесь. Обработка идёт в этой вкладке. Выбирайте только отчёт JSON, не файл .env.">Generate a report in your terminal, then open it here. Processing stays in this tab. Only open JSON reports, never your .env file.</span></p>
+      <h2><span data-ru="Отчёты и история">Report &amp; history</span></h2>
+      <p><span data-ru="Создайте отчёт в терминале и откройте его здесь. Обработка идёт в этой вкладке. Выбирайте только отчёт JSON или историю JSONL, не файл .env.">Generate a report in your terminal, then open it here. Processing stays in this tab. Only open JSON or JSONL reports, never your .env file.</span></p>
       <pre><code>./fcc-model-check.sh --strict --json &gt; report.json</code></pre>
+      <pre><code>./fcc-model-check.sh --strict --history "$HOME/.fcc/checks.jsonl"</code></pre>
       <div class="filebox">
-        <label for="report-file"><span data-ru="Выберите отчёт JSON · до 10 МиБ">Choose a JSON report · up to 10 MiB</span></label>
-        <input id="report-file" type="file" accept=".json,application/json">
+        <label for="report-file"><span data-ru="Выберите JSON или JSONL · до 10 МиБ">Choose JSON or JSONL · up to 10 MiB</span></label>
+        <input id="report-file" type="file" accept=".json,.jsonl,application/json">
         <div class="controls">
           <button id="sample" class="os-button" type="button"><span data-ru="Открыть пример">Try sample data</span></button>
           <button id="clear" class="os-button" type="button" disabled><span data-ru="Очистить">Clear</span></button>
@@ -138,6 +139,14 @@ python -m pip install python-dotenv</code></pre>
         </div>
       </div>
       <p id="file-status" role="status"></p>
+      <div class="pair" id="filters" hidden>
+        <label><span data-ru="Период">Period</span><select id="period" class="os-field">
+          <option value="" data-ru="Всё время">All time</option><option value="24" data-ru="24 часа">24 hours</option>
+          <option value="168" data-ru="7 дней">7 days</option><option value="720" data-ru="30 дней">30 days</option>
+        </select></label>
+        <label><span data-ru="Модель">Model</span><select id="model" class="os-field"></select></label>
+        <label><span data-ru="Путь">Path</span><select id="path-filter" class="os-field"><option value="" data-ru="Все">All</option><option value="direct">NVIDIA</option><option value="fcc">FCC</option></select></label>
+      </div>
       <div id="report"></div>
     </section>
     <section id="guide">

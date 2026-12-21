@@ -6,6 +6,11 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-21
+
+- Explore local JSONL history by time range, model and path. Compare pass rates, median and P95 latency, authentication failures, rate limits and fallback routes.
+- Add an accessible time chart with a data table, synthetic history and filtered offline HTML exports.
+
 ## [1.9.0] - 2026-12-21
 
 - Read JSON reports locally, inspect timings and routes, clear results and save a standalone HTML copy.

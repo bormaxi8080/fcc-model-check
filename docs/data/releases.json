@@ -1,5 +1,10 @@
 [
   {
+    "version": "1.10.0",
+    "date": "2026-12-21",
+    "notes": "- Explore local JSONL history by time range, model and path. Compare pass rates, median and P95 latency, authentication failures, rate limits and fallback routes.\n- Add an accessible time chart with a data table, synthetic history and filtered offline HTML exports."
+  },
+  {
     "version": "1.9.0",
     "date": "2026-12-21",
     "notes": "- Read JSON reports locally, inspect timings and routes, clear results and save a standalone HTML copy.\n- Check file size, reject malformed data and test that report content cannot create HTML elements or trigger requests."

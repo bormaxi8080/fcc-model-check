@@ -264,6 +264,8 @@ the probe report itself indicates success.
 
 Save a completed run with `./fcc-model-check.sh --json > report.json`. Open it in the [local report viewer](https://bormaxi8080.github.io/fcc-model-check/#viewer). The viewer checks the input, renders fields as text and makes an offline HTML copy. No report is uploaded. Keep exported model names private. Use Clear to remove the rendered results.
 
+The same viewer accepts JSONL history (up to 10 MiB and 10,000 runs). Filter the last 24 hours, 7 days or 30 days relative to your clock. The dashboard compares probe pass rates, latency, errors and FCC routing. Each chart bar is an average of final attempts in a time interval. Missing observations do not count as failures.
+
 ## Website tools
 
 [Choose tiers and build commands](https://bormaxi8080.github.io/fcc-model-check/#builder) or open the [Russian interface](https://bormaxi8080.github.io/fcc-model-check/?lang=ru). Share a demo via its link or link directly to a reference entry. Run browser tests with Playwright and axe-core 4.10.3 installed (set AXE_PATH to the local axe.min.js file if needed).
