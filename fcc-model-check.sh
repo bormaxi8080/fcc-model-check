@@ -2,13 +2,31 @@
 
 set -u
 
-readonly VERSION='1.16.0'
+readonly VERSION='1.17.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
     exit 0
 fi
 
+# Profiles select local data files only. Never source a profile as shell code.
+if [[ "${1:-}" == --profile ]]; then
+    [[ "${2:-}" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$ ]] || {
+        echo "Invalid profile" >&2
+        exit 1
+    }
+    profile_dir="$HOME/.fcc/profiles/$2"
+    [[ -d "$profile_dir" && ! -L "$profile_dir" ]] || {
+        echo "Missing profile" >&2
+        exit 1
+    }
+    FCC_ENV="$profile_dir/.env"
+    FCC_LOG="$profile_dir/server.log"
+    export FCC_ENV FCC_LOG
+    export FCC_HISTORY_DEFAULT="$profile_dir/checks.jsonl"
+    unset NVIDIA_NIM_API_KEY
+    shift 2
+fi
 FCC_ENV="${FCC_ENV:-$HOME/.fcc/.env}"
 FCC_URL="${FCC_URL:-http://127.0.0.1:8082}"
 FCC_TOKEN="${FCC_TOKEN:-freecc}"
@@ -417,6 +435,7 @@ while (($#)); do
             echo "Benchmark: --benchmark [--runs N] [--baseline FILE] [--dry-run]"
             echo "Monitor limits: --max-latency MS --max-ttft MS --notify CHANNEL --alert-after N"
             echo "Extended probe: --capability structured|system|conversation|unicode|parallel-tools|long-context"
+            echo "Select files: --profile NAME (first option)"
             echo "Diagnostics: --explain | --troubleshoot [--lang en|ru]"
             echo "Monitor: --watch SECONDS (repeat live probes until interrupted)"
             echo "Offline: [--stats 24h|7d | --compare] [--history FILE] [--json | --export csv|html|prometheus]"
@@ -446,7 +465,7 @@ if [[ -n "$stats_window" || "$compare" == 1 || -n "$format" ]]; then
         echo "ERROR: choose one history operation and one output format without probe options." >&2
         exit 1
     fi
-    "$PYTHON_BIN" - "${history_file:-$HOME/.fcc/checks.jsonl}" "$stats_window" "$compare" "$format" "$json" "$direct" "$fcc" "${tiers[@]}" <<'PYANALYZE'
+    "$PYTHON_BIN" - "${history_file:-${FCC_HISTORY_DEFAULT:-$HOME/.fcc/checks.jsonl}}" "$stats_window" "$compare" "$format" "$json" "$direct" "$fcc" "${tiers[@]}" <<'PYANALYZE'
 import csv
 import datetime as dt
 import fcntl

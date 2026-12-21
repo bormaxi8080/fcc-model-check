@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-21
+
+- Use --profile NAME first to select ~/.fcc/profiles/NAME/{.env,server.log,checks.jsonl}. Ignore the ambient NVIDIA key. Endpoint and FCC_TOKEN still come from the process.
+
 ## [1.16.0] - 2026-12-21
 
 - Select one extra probe per run. Long context sends 8192 filler words and can consume substantial quota. No tool is executed.

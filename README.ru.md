@@ -72,3 +72,6 @@ python3 -m pip install python-dotenv
 
 ## 1.16.0 · Дополнительные проверки запускаются по одной. Длинный контекст добавляет 8192 слова и расходует квоту. Вызовы инструментов не исполняются.
 - `--capability` — structured, system, conversation, unicode, parallel-tools или long-context
+
+## 1.17.0 · Первым укажите --profile NAME для файлов ~/.fcc/profiles/NAME/{.env,server.log,checks.jsonl}. Ключ NVIDIA берётся из профиля, адреса и FCC_TOKEN из окружения.
+- `--profile` — Выбрать профиль файлов первым параметром

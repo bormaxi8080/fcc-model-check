@@ -287,6 +287,15 @@ class ModelCheckTests(unittest.TestCase):
         self.assert_status(result, 1)
         self.assertEqual(self.server.state["requests"], [])
 
+    def test_profile(self):
+        folder = self.root/".fcc/profiles/dev"
+        folder.mkdir(parents=True)
+        (folder/".env").write_text(self.env_file.read_text().replace("nvapi-first","nvapi-profile"))
+        self.assert_status(self.run_check(args=("--profile","dev","--direct-only","--tier","opus"),
+                           HOME=str(self.root), NVIDIA_NIM_API_KEY="unused"),0)
+        self.assertEqual(self.server.state["requests"][0][1]["Authorization"],"Bearer nvapi-profile")
+        self.assert_status(self.run_check(args=("--profile","../dev"),HOME=str(self.root)),1)
+
     def test_extra_probes(self):
         for kind in ["unicode","structured","conversation","system","parallel-tools","long-context"]:
             result = self.run_check(args=("--tier","opus","--capability",kind,"--json"))

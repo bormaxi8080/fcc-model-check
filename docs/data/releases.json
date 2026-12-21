@@ -1,5 +1,10 @@
 [
   {
+    "version": "1.17.0",
+    "date": "2026-12-21",
+    "notes": "- Use --profile NAME first to select ~/.fcc/profiles/NAME/{.env,server.log,checks.jsonl}. Ignore the ambient NVIDIA key. Endpoint and FCC_TOKEN still come from the process."
+  },
+  {
     "version": "1.16.0",
     "date": "2026-12-21",
     "notes": "- Select one extra probe per run. Long context sends 8192 filler words and can consume substantial quota. No tool is executed."

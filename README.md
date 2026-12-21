@@ -325,3 +325,6 @@ viewport widths before deploying only `docs/` from main to GitHub Pages.
 
 ## 1.16.0 · Select one extra probe per run. Long context sends 8192 filler words and can consume substantial quota. No tool is executed.
 - `--capability` — structured, system, conversation, unicode, parallel-tools or long-context
+
+## 1.17.0 · Use --profile NAME first to select ~/.fcc/profiles/NAME/{.env,server.log,checks.jsonl}. Ignore the ambient NVIDIA key. Endpoint and FCC_TOKEN still come from the process.
+- `--profile` — Choose a local file profile as the first option

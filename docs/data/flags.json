@@ -178,5 +178,10 @@
     "--capability",
     "structured, system, conversation, unicode, parallel-tools or long-context",
     "structured, system, conversation, unicode, parallel-tools или long-context"
+  ],
+  [
+    "--profile",
+    "Choose a local file profile as the first option",
+    "Выбрать профиль файлов первым параметром"
   ]
 ]
