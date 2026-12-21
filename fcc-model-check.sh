@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.2.0'
+readonly VERSION='1.3.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -40,10 +40,18 @@ direct=1
 fcc=1
 json=0
 parallel=0
+history_file=""
 require_route=0
 while (( $# )); do
     case "$1" in
         --strict) STRICT=1 ;;
+        --history)
+            shift
+            if [[ -z "${1:-}" || "${1:-}" == -* ]]; then
+                echo "ERROR: --history needs a file path" >&2
+                exit 1
+            fi
+            history_file="$1" ;;
         --parallel) parallel=1 ;;
         --require-route) require_route=1 ;;
         --json) json=1 ;;
@@ -58,7 +66,7 @@ while (( $# )); do
                 *) echo "ERROR: expected FABLE, OPUS, SONNET or HAIKU" >&2; exit 1 ;;
             esac ;;
         --help|-h)
-            echo "Usage: $0 [--strict] [--json] [--parallel] [--require-route] [--tier NAME] [--direct-only | --fcc-only] | --version"
+            echo "Usage: $0 [--strict] [--json] [--history FILE] [--parallel] [--require-route] [--tier NAME] [--direct-only | --fcc-only] | --version"
             echo "Strict mode: exit 2 for temporary failures or inconclusive semantics."
             exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; exit 1 ;;
@@ -1027,10 +1035,31 @@ for tier in "${tiers[@]}"; do
 done
 
 finish() {
-    if (( json )); then
-        jq -s --arg version "$VERSION" --argjson exit_code "$1" \
-            '{version:$version,exit_code:$exit_code,results:map(del(.code))}' \
-            "$tmp_dir/all" >&3 || exit 1
+    if (( json )) || [[ -n "$history_file" ]]; then
+        jq -cs --arg version "$VERSION" --argjson exit_code "$1" \
+            '{version:$version, timestamp:(now | todateiso8601), exit_code:$exit_code,
+              results:map(del(.code))}' "$tmp_dir/all" > "$tmp_dir/report" || exit 1
+        if (( json )); then cat "$tmp_dir/report" >&3 || exit 1; fi
+        if [[ -n "$history_file" ]]; then
+            "$PYTHON_BIN" - "$history_file" "$tmp_dir/report" <<'PYHISTORY' || exit 1
+import fcntl
+import os
+from pathlib import Path
+import stat
+import sys
+
+try:
+    fd = os.open(sys.argv[1], os.O_WRONLY | os.O_APPEND | os.O_CREAT |
+                 os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    with os.fdopen(fd, "wb") as out:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            sys.exit("ERROR: history requires a regular file")
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        out.write(Path(sys.argv[2]).read_bytes())
+except OSError as exc:
+    sys.exit(f"ERROR: cannot write history: {exc}")
+PYHISTORY
+        fi
     fi
     exit "$1"
 }

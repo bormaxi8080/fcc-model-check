@@ -227,3 +227,18 @@ Each HTTP attempt prints curl's transfer time. JSON `latency_ms` describes
 the last attempt, excluding earlier retries, pauses and log lookup.
 `--require-route` turns missing route evidence on a successful FCC response
 into exit 1 and is incompatible with `--direct-only`.
+
+### Monitoring
+
+Schedule this command with your existing scheduler using absolute paths.
+Keep history outside the repository and rotate it periodically.
+
+```bash
+./fcc-model-check.sh --strict --history "$HOME/.fcc/checks.jsonl"
+jq -s 'group_by(.exit_code) | map({exit_code: .[0].exit_code, runs: length})' "$HOME/.fcc/checks.jsonl"
+```
+
+Each completed run appends a single UTC timestamped JSON report, including
+failed checks. New files are private (0600). Reports contain model identifiers,
+not prompts or raw response bodies. A history write error exits 1 even if
+the probe report itself indicates success.

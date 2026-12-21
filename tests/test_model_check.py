@@ -301,6 +301,17 @@ class ModelCheckTests(unittest.TestCase):
         row = json.loads(result.stdout)["results"][-1]
         self.assertEqual((row["route"], row["status"]), ("UNVERIFIED", "ERROR"))
 
+    def test_append_history(self):
+        path = self.root / "checks.jsonl"
+        for mode, code in [("healthy", 0), ("rate_limit", 2), ("auth", 1)]:
+            result = self.run_check(mode, args=("--tier", "opus", "--history", str(path), "--json"))
+            self.assert_status(result, code)
+            self.assertEqual(path.read_text().splitlines()[-1], result.stdout.strip())
+        self.assertEqual([json.loads(line)["exit_code"] for line in path.read_text().splitlines()],
+                         [0, 2, 1])
+        self.assertNotIn("nvapi", path.read_text())
+        self.assertEqual(path.stat().st_mode & 0o077, 0)
+
     def test_help_does_not_require_a_config_file(self):
         result = subprocess.run(
             ["bash", str(SCRIPT), "--help"],

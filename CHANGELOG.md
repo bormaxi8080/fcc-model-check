@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-21
+
+- Timestamp reports in UTC and append completed runs to an optional JSON Lines history file.
+
 ## [1.2.0] - 2026-12-21
 
 - Add optional tier concurrency, HTTP timings and mandatory FCC route verification.
