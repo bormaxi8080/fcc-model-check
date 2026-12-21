@@ -85,6 +85,14 @@ class Handler(BaseHTTPRequestHandler):
                     event["record"]["extra"]["model"] = "test/irrelevant"
                     log.write(json.dumps(event) + "\n")
 
+        if payload.get("tools"):
+            marker = prompt.split()[-1] if mode != "wrong_tool" else "WRONG"
+            args = {"marker": marker}
+            if direct:
+                body["choices"][0]["message"] = {"tool_calls": [{"type": "function",
+                    "function": {"name": "echo_marker", "arguments": json.dumps(args)}}]}
+            else:
+                body["content"] = [{"type": "tool_use", "name": "echo_marker", "input": args}]
         if status != 200:
             body = {"error": {"message": "Provider refused the request"}}
         if mode == "invalid_json":
@@ -93,6 +101,15 @@ class Handler(BaseHTTPRequestHandler):
             encoded = json.dumps({"error": {"message": "failed"}}).encode()
         else:
             encoded = json.dumps(body).encode()
+        if payload.get("stream"):
+            events = []
+            for part in (text[:3], text[3:]):
+                chunk = ({"choices": [{"delta": {"content": part}}]} if direct else
+                         {"type": "content_block_delta", "delta": {"type": "text_delta", "text": part}})
+                events.append(json.dumps(chunk))
+            if mode != "cut_stream":
+                events.append("[DONE]" if direct else json.dumps({"type": "message_stop"}))
+            encoded = "".join(f"data: {event}\n\n" for event in events).encode()
         self.send_response(status)
         self.send_header("request-id", request_id)
         self.send_header("Content-Type", "application/json")
@@ -311,6 +328,13 @@ class ModelCheckTests(unittest.TestCase):
                          [0, 2, 1])
         self.assertNotIn("nvapi", path.read_text())
         self.assertEqual(path.stat().st_mode & 0o077, 0)
+
+    def test_capability_probes(self):
+        for flag, mode, status in [("--stream", "healthy", 0), ("--tools", "healthy", 0),
+                                   ("--stream", "cut_stream", 1), ("--tools", "wrong_tool", 2)]:
+            result = self.run_check(mode, args=("--tier", "opus", flag, "--json"))
+            self.assert_status(result, status)
+            self.assertEqual(json.loads(result.stdout)["probe"], flag[2:])
 
     def test_help_does_not_require_a_config_file(self):
         result = subprocess.run(

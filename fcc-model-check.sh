@@ -2,7 +2,7 @@
 
 set -u
 
-readonly VERSION='1.3.0'
+readonly VERSION='1.4.0'
 
 if [[ "$#" -eq 1 && "$1" == "--version" ]]; then
     printf 'fcc-model-check %s\n' "$VERSION"
@@ -39,6 +39,7 @@ tiers=(FABLE OPUS SONNET HAIKU)
 direct=1
 fcc=1
 json=0
+probe=text
 parallel=0
 history_file=""
 require_route=0
@@ -52,6 +53,9 @@ while (( $# )); do
                 exit 1
             fi
             history_file="$1" ;;
+        --stream|--tools)
+            if [[ "$probe" != text ]]; then echo "ERROR: select one probe type" >&2; exit 1; fi
+            if [[ "$1" == --stream ]]; then probe=stream; else probe=tools; fi ;;
         --parallel) parallel=1 ;;
         --require-route) require_route=1 ;;
         --json) json=1 ;;
@@ -66,7 +70,7 @@ while (( $# )); do
                 *) echo "ERROR: expected FABLE, OPUS, SONNET or HAIKU" >&2; exit 1 ;;
             esac ;;
         --help|-h)
-            echo "Usage: $0 [--strict] [--json] [--history FILE] [--parallel] [--require-route] [--tier NAME] [--direct-only | --fcc-only] | --version"
+            echo "Usage: $0 [--strict] [--json] [--stream | --tools] [--history FILE] [--parallel] [--require-route] [--tier NAME] [--direct-only | --fcc-only] | --version"
             echo "Strict mode: exit 2 for temporary failures or inconclusive semantics."
             exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; exit 1 ;;
@@ -377,6 +381,84 @@ PYROUTE
 # Direct NVIDIA test
 # -----------------------------------------------------------------------------
 
+prepare_probe() {
+    case "$probe" in
+        stream) jq -c '.stream=true' ;;
+        tools)
+            jq -c --arg path "$1" --arg marker "$2" '
+                .messages[0].content = ("Call echo_marker with marker " + $marker) |
+                {type:"object", properties:{marker:{type:"string"}}, required:["marker"]} as $schema |
+                if $path == "direct" then
+                    .tools=[{type:"function",function:{name:"echo_marker",parameters:$schema}}] |
+                    .tool_choice={type:"function",function:{name:"echo_marker"}}
+                else
+                    .tools=[{name:"echo_marker",input_schema:$schema}] |
+                    .tool_choice={type:"tool",name:"echo_marker"}
+                end' ;;
+    esac
+}
+
+# Translate completed SSE text deltas into the same final-text check as JSON.
+read_stream() {
+    "$PYTHON_BIN" - "$1" "$2" <<'PYSSE'
+import json
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+direct = sys.argv[2] == "direct"
+parts = []
+complete = False
+try:
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if direct and data == "[DONE]":
+            complete = True
+            break
+        event = json.loads(data)
+        if event.get("error") or event.get("type") == "error":
+            raise ValueError
+        if direct:
+            for choice in event.get("choices", []):
+                if choice.get("index", 0) == 0:
+                    parts.append(choice.get("delta", {}).get("content") or "")
+        elif event.get("type") == "message_stop":
+            complete = True
+            break
+        elif event.get("type") == "content_block_delta":
+            delta = event["delta"]
+            if delta.get("type") == "text_delta":
+                parts.append(delta["text"])
+    if not complete:
+        raise ValueError
+    message = {"content": "".join(parts)}
+    result = {"choices": [{"message": message}]} if direct else message
+    path.write_text(json.dumps(result))
+except (ValueError, KeyError, TypeError, AttributeError, OSError):
+    sys.exit("ERROR: invalid or incomplete event stream")
+PYSSE
+}
+
+check_tool() {
+    if jq -e --arg marker "$2" --arg path "$3" '
+        if $path == "direct" then
+            .choices[0].message.tool_calls |
+            length == 1 and .[0].type == "function" and
+            .[0].function.name == "echo_marker" and
+            (.[0].function.arguments | fromjson) == {marker:$marker}
+        else
+            [.content[] | select(.type == "tool_use")] |
+            length == 1 and .[0].name == "echo_marker" and .[0].input == {marker:$marker}
+        end' "$1" >/dev/null 2>&1; then
+        echo "  Tool call     : PASS"
+        return "$RC_PASS"
+    fi
+    echo "  Tool call     : INCONCLUSIVE"
+    return "$RC_INCONCLUSIVE"
+}
+
 test_nvidia() {
     local tier="$1"
     local fcc_model="$2"
@@ -411,6 +493,10 @@ test_nvidia() {
                 }
             }'
     )"
+
+    if [[ "$probe" != text ]]; then
+        payload="$(prepare_probe direct "$expected" <<< "$payload")" || return "$RC_ERROR"
+    fi
 
     for ((attempt = 1; attempt <= RETRY_ATTEMPTS; attempt++)); do
         : > "$body"
@@ -477,6 +563,9 @@ test_nvidia() {
 
     case "$http_code" in
         200)
+            if [[ "$probe" == stream ]]; then
+                read_stream "$body" direct || return "$RC_ERROR"
+            fi
             if ! jq -e 'type == "object" and .error == null and
                 (.choices | type == "array" and length > 0)' "$body" >/dev/null 2>&1; then
                 echo "  DIRECT NVIDIA : HTTP 200 INVALID RESPONSE (expected chat completion JSON)"
@@ -508,6 +597,10 @@ test_nvidia() {
             printf "  Response      : %s\n" "$response_text"
             print_response_diagnostics "$body"
 
+            if [[ "$probe" == tools ]]; then
+                check_tool "$body" "$expected" direct
+                return $?
+            fi
             if [[ "$normalized" == "$expected" ]]; then
                 printf "  Semantic      : ✅ PASS\n"
                 return "$RC_PASS"
@@ -640,6 +733,10 @@ probe_fcc_alias() {
             }'
     )"
 
+    if [[ "$probe" != text ]]; then
+        payload="$(prepare_probe fcc "$expected" <<< "$payload")" || return "$RC_ERROR"
+    fi
+
     for ((attempt = 1; attempt <= RETRY_ATTEMPTS; attempt++)); do
         : > "$body"
         : > "$headers"
@@ -710,6 +807,9 @@ probe_fcc_alias() {
 
     case "$http_code" in
         200)
+            if [[ "$probe" == stream ]]; then
+                read_stream "$body" fcc || return "$RC_ERROR"
+            fi
             if ! jq -e 'type == "object" and .error == null and
                 ((.content | type) == "array" or (.content | type) == "string" or
                  (.choices | type) == "array")' "$body" >/dev/null 2>&1; then
@@ -757,6 +857,10 @@ probe_fcc_alias() {
 
             if ! verify_fcc_route "$headers" "$expected_model"; then
                 return "$RC_ERROR"
+            fi
+            if [[ "$probe" == tools ]]; then
+                check_tool "$body" "$expected" fcc
+                return $?
             fi
             if [[ "$normalized" == "$expected" ]]; then
                 printf "  Semantic      : ✅ PASS\n"
@@ -950,6 +1054,7 @@ echo "ENV : $FCC_ENV"
 echo "Retries: $RETRY_ATTEMPTS attempt(s), ${RETRY_DELAY}s delay"
 echo "Direct semantic probe: thinking disabled"
 echo "FCC semantic retry: ${FCC_MAX_TOKENS} -> ${FCC_RETRY_MAX_TOKENS} tokens"
+echo "Probe: $probe"
 echo "Strict mode: $STRICT"
 echo "FCC route evidence: $FCC_LOG"
 echo
@@ -1036,8 +1141,8 @@ done
 
 finish() {
     if (( json )) || [[ -n "$history_file" ]]; then
-        jq -cs --arg version "$VERSION" --argjson exit_code "$1" \
-            '{version:$version, timestamp:(now | todateiso8601), exit_code:$exit_code,
+        jq -cs --arg probe "$probe" --arg version "$VERSION" --argjson exit_code "$1" \
+            '{version:$version, probe:$probe, timestamp:(now | todateiso8601), exit_code:$exit_code,
               results:map(del(.code))}' "$tmp_dir/all" > "$tmp_dir/report" || exit 1
         if (( json )); then cat "$tmp_dir/report" >&3 || exit 1; fi
         if [[ -n "$history_file" ]]; then

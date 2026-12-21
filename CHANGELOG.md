@@ -6,6 +6,10 @@ The standalone script reports its version with `fcc-model-check.sh --version`.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-21
+
+- Check streamed text or a synthetic tool call on both paths. No tools are executed.
+
 ## [1.3.0] - 2026-12-21
 
 - Timestamp reports in UTC and append completed runs to an optional JSON Lines history file.

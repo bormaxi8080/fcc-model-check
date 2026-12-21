@@ -182,8 +182,14 @@ Example interpretation:
 - HTTP 200 + empty text: inspect stop reason and usage; a reasoning model may
   exhaust its budget before producing final text.
 
-The probes only verify short text generation and the observed route. They do
-not establish tool-use, streaming, or long-context compatibility.
+By default the probes check short text generation. Use one optional mode at
+a time on either path.
+
+- `--stream` checks the assembled SSE text and a final [DONE] or message_stop
+  event. It does not measure time to first token.
+- `--tools` requests one synthetic echo_marker call and validates its name and
+  argument without executing it. Unsupported tool choices may return HTTP errors.
+- Reports identify the probe as text, stream or tools. None tests long contexts.
 
 ## Regression tests
 
