@@ -1,11 +1,15 @@
 name: Website checks and Pages
 on:
   push:
-    branches: ['**']
+    # Dependabot updates are verified on the PR merge ref.
+    branches: ['**', '!dependabot/**']
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   cli:
     uses: ./.github/workflows/test.yml

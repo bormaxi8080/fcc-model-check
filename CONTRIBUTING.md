@@ -1,3 +1,5 @@
 # Contributing
 
 Use fictional data and the loopback tests in README.md. Verify Linux and macOS Bash compatibility. Preserve the standalone script, exit codes and JSON compatibility. Update the script version and CHANGELOG, then run `python3 tools/site.py` and `python3 tools/check_publication.py`. CI verifies the pinned hashes without private access. With an up-to-date sibling osintech-brand checkout (or OSINTECH_BRAND_ROOT), the same publication check also verifies its revision, version and original assets. Check the generated Homebrew formula and offline cache manifest along with the site data. The release job builds an image from the tagged script and publishes its versioned tag to GHCR after verifying the release. Review staged content and generated data. Publish an annotated vX.Y.Z tag on the tested main commit after CI and Pages pass. The release workflow derives notes from the changelog and publishes the script with SHA256SUMS.
+
+Dependabot updates run website and CLI checks on the pull request. The corresponding branch push is excluded to avoid running the same browser and OS matrices twice. Other branches retain push checks.
